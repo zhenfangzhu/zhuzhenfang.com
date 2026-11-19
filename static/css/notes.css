@@ -157,3 +157,31 @@ body .belief-collection .belief-title {
     .belief-entries a[lang="en"] { font-size: 22px; }
     .belief-collection .belief-footer { padding-top: 96px; }
 }
+
+.organization-essay .belief-title { text-wrap: balance; }
+.organization-essay .essay-source {
+    margin: 0.85rem 0 0;
+    color: var(--nav);
+    font-size: 0.875rem;
+}
+.organization-essay .belief-body h2 {
+    margin: 2.6rem 0 1rem;
+    font-size: clamp(1.2rem, 3vw, 1.4rem);
+    line-height: 1.5;
+    text-wrap: balance;
+}
+.organization-essay .section-number {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: var(--nav);
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+}
+.organization-essay .belief-body strong { font-weight: 600; }
+.organization-essay .essay-illustration {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-block: 1.5rem;
+}
