@@ -243,9 +243,36 @@ body .strategy-page {
     border: 0;
     border-top: 1px solid var(--nav);
 }
-.strategy-essay p:has(.primary-emphasis) + p:has(.primary-emphasis) { margin-top: -0.55em; }
+.strategy-essay .belief-body > p:has(.primary-emphasis) + p:has(.primary-emphasis) { margin-top: -0.55em; }
 .strategy-essay .belief-body strong { font-weight: 650; }
 .strategy-essay .primary-emphasis { color: #a32e26; }
 @media (prefers-color-scheme: dark) {
     .strategy-essay .primary-emphasis { color: #ff998b; }
+}
+
+.essay-closing {
+    display: grid;
+    gap: clamp(2rem, 4vw, 3.5rem);
+    margin-block: clamp(3rem, 7vw, 5rem);
+    scroll-margin-top: 6rem;
+}
+.essay-closing p {
+    margin: 0;
+    text-wrap: pretty;
+}
+.essay-closing p + p { margin-top: 0.35em; }
+.essay-closing .closing-turn {
+    font-family: var(--essay-serif);
+    font-size: clamp(1.45rem, 3.2vw, 2.1rem);
+    line-height: 1.55;
+}
+.closing-phrase { display: inline-block; }
+.essay-closing .closing-turn p,
+.essay-closing .closing-final p { text-wrap: balance; }
+.essay-closing .closing-final {
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--divider);
+    font-family: var(--essay-serif);
+    font-size: clamp(1.2rem, 2.4vw, 1.5rem);
+    line-height: 1.65;
 }
