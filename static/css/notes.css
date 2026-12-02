@@ -215,6 +215,12 @@ body .strategy-page {
     border-bottom: 1px solid var(--divider);
 }
 .strategy-essay .belief-title span { display: block; }
+.strategy-essay .essay-date {
+    display: block;
+    margin-bottom: 0.85rem;
+    color: var(--nav);
+    font-size: 0.875rem;
+}
 .strategy-essay .belief-body h2 {
     position: relative;
     margin: 0 0 1.5rem;
