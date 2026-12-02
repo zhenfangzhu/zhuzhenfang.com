@@ -6,6 +6,9 @@ body .belief-page {
     padding: 32px 24px 24px;
     font-family: var(--site-ui-font);
 }
+.belief-page {
+    --essay-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+}
 .essay-header, .belief-header { margin-bottom: 28px; }
 body .essay-title, body .belief-title {
     margin: 0;
@@ -20,6 +23,23 @@ body .essay-title, body .belief-title {
     font-size: 16px;
     line-height: 1.85;
     overflow-wrap: break-word;
+}
+body .belief-title {
+    font-family: var(--essay-serif);
+    font-size: clamp(1.65rem, 7.2vw, 3.125rem);
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.025em;
+}
+.belief-body {
+    font-size: 1.0625rem;
+    line-height: 1.95;
+}
+.belief-body h2 {
+    font-family: var(--essay-serif);
+    font-size: clamp(1.375rem, 3vw, 1.75rem);
+    line-height: 1.45;
+    text-wrap: balance;
 }
 .essay-body p, .belief-body p { margin: 0 0 1em; }
 .essay-pair { margin-bottom: 1em; }
@@ -71,7 +91,7 @@ body .belief-collection {
 }
 .belief-collection .belief-header { margin: 0 0 80px; }
 body .belief-collection .belief-title {
-    font-family: var(--reading-font);
+    font-family: var(--essay-serif);
     font-size: clamp(28px, 2.4vw, 32px);
     font-weight: 500;
     line-height: 1.4;
@@ -101,15 +121,17 @@ body .belief-collection .belief-title {
     min-height: 44px;
     padding-block: 4px;
     color: var(--ink);
-    font-family: var(--cjk-reading-font);
+    font-family: var(--essay-serif);
     font-size: 21px;
     font-weight: 400;
     line-height: 1.85;
     text-decoration: none;
     text-wrap: balance;
 }
+.belief-title[lang="en"],
+.belief-title [data-lang="en"],
+.belief-entries a[lang="en"] { font-family: var(--reading-font); }
 .belief-entries a[lang="en"] {
-    font-family: var(--reading-font);
     font-size: 26px;
     line-height: 1.4;
 }
@@ -166,9 +188,6 @@ body .belief-collection .belief-title {
 }
 .organization-essay .belief-body h2 {
     margin: 2.6rem 0 1rem;
-    font-size: clamp(1.2rem, 3vw, 1.4rem);
-    line-height: 1.5;
-    text-wrap: balance;
 }
 .organization-essay .section-number {
     display: block;
@@ -184,4 +203,49 @@ body .belief-collection .belief-title {
     width: 100%;
     height: auto;
     margin-block: 1.5rem;
+}
+
+body .strategy-page {
+    width: min(100%, 47rem);
+    padding-inline: clamp(1.35rem, 5vw, 3.5rem);
+}
+.strategy-essay .belief-header {
+    margin: clamp(1rem, 4vw, 3rem) 0 clamp(2rem, 4vw, 3.25rem);
+    padding-bottom: clamp(2rem, 5vw, 3.75rem);
+    border-bottom: 1px solid var(--divider);
+}
+.strategy-essay .belief-title span { display: block; }
+.strategy-essay .belief-body h2 {
+    position: relative;
+    margin: 0 0 1.5rem;
+}
+.strategy-essay .chapter-number {
+    color: var(--nav);
+    font-size: 0.75em;
+    font-weight: 400;
+}
+@media (min-width: 50rem) {
+    .strategy-essay .chapter-number {
+        position: absolute;
+        right: 100%;
+        top: 0.25em;
+        width: 2.5em;
+    }
+}
+.strategy-essay .belief-body h3 {
+    margin: 2.75rem 0 1rem;
+    font-size: 1.1875rem;
+    line-height: 1.55;
+}
+.strategy-essay hr {
+    width: 3rem;
+    margin: clamp(3rem, 7vw, 5rem) 0 2rem;
+    border: 0;
+    border-top: 1px solid var(--nav);
+}
+.strategy-essay p:has(.primary-emphasis) + p:has(.primary-emphasis) { margin-top: -0.55em; }
+.strategy-essay .belief-body strong { font-weight: 650; }
+.strategy-essay .primary-emphasis { color: #a32e26; }
+@media (prefers-color-scheme: dark) {
+    .strategy-essay .primary-emphasis { color: #ff998b; }
 }
