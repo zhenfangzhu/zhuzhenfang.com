@@ -1,0 +1,78 @@
+.wealth-essay {
+    --heading-rule: #a9a9a9;
+    --quote-rule: #d7d7d7;
+    --closing-accent: #a53830;
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.wealth-essay .belief-header {
+    margin: clamp(1.5rem, 5vw, 4rem) 0 2rem;
+}
+.wealth-essay .belief-title {
+    font-family: inherit;
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    letter-spacing: normal;
+}
+.wealth-essay .belief-body {
+    font-size: 1rem;
+    line-height: 1.95;
+    letter-spacing: .02em;
+}
+.wealth-essay p { margin: 0 0 1.125rem; }
+.wealth-essay strong { font-weight: 650; }
+.wealth-essay h2, .wealth-essay h3 {
+    margin: 1.65rem 0 1rem;
+    font-family: inherit;
+    font-size: 1.25rem;
+    font-weight: 600;
+    text-align: start;
+}
+.wealth-essay .section-heading {
+    margin: 38px 0 16px;
+    padding-inline-start: 12px;
+    border-inline-start: 3px solid var(--heading-rule);
+    font-size: 19px;
+    line-height: 1.45;
+    scroll-margin-block-start: 5rem;
+}
+.wealth-essay .decision-questions { line-height: 2.15; }
+.wealth-essay .wealth-measure {
+    margin: 24px 0 38px;
+    font-size: 20px;
+    line-height: 1.75;
+}
+.wealth-essay figure { margin: 1.75rem 0; }
+.wealth-essay figure img { display: block; width: 100%; height: auto; }
+.wealth-essay ul { margin: 0 0 2rem; padding-inline-start: 1.45em; }
+.wealth-essay li { margin-block: .3em; }
+.wealth-essay hr {
+    width: 40px;
+    margin: 32px 0;
+    border: 0;
+    border-top: 1px solid var(--quote-rule);
+}
+#closing-reflection { scroll-margin-top: 6rem; }
+.wealth-essay .closing-question { margin-top: 2.25rem; }
+.wealth-ending { margin: 3.5rem 0; }
+.wealth-ending .quote-source { color: var(--secondary); font-size: .9rem; }
+.wealth-ending .keynes-quote {
+    margin: 20px 0 28px;
+    padding-inline-start: 14px;
+    border-inline-start: 2px solid var(--quote-rule);
+}
+.wealth-ending .keynes-quote p { margin: 0; }
+.wealth-ending .keynes-quote p + p { margin-top: .4rem; }
+.wealth-ending .personal-choice { margin: 1.5rem 0; font-weight: 600; }
+.wealth-ending #closing-line {
+    margin: 0;
+    font-size: 23px;
+    line-height: 1.68;
+    scroll-margin-top: 5rem;
+}
+.wealth-ending #closing-line span { color: var(--closing-accent); }
+@media (prefers-color-scheme: dark) {
+    .wealth-essay {
+        --heading-rule: #888;
+        --quote-rule: #545454;
+        --closing-accent: #ff998b;
+    }
+}
