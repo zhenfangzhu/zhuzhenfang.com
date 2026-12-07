@@ -777,15 +777,14 @@ class SiteContractTests(unittest.TestCase):
         for phrase in (
             "我是朱振方（Zhenfang Zhu），",
             "阅定未来（Redding AI）</a>联合创始人，本科毕业于中国科学技术大学。",
-            "2026 年暑假，我见过几百个孩子",
-            "从少数人的能力，变成每个人都能拥有的可能。",
-            "从软件的使用者，变成软件的创造者。",
-            "最后只剩下一个问题——你到底想做什么？",
             "I am Zhenfang Zhu (朱振方), a co-founder of",
             "I earned my bachelor's degree from the University of Science and Technology of China.",
-            "During the summer of 2026, I watched hundreds of children",
-            "a possibility open to everyone.",
-            "what do you actually want to build?",
+            "我想创造一种与人共同成长的智能。",
+            "它拥有记忆，理解人的价值观，并随着人的能力成长而成长。",
+            "多年以后，我更关心的不是 AI 变得有多强大，而是与它共同生活的我们，成为了怎样的人。",
+            "I want to build intelligence that grows with us.",
+            "Intelligence that remembers, understands what we value, and evolves as we do.",
+            "Years from now, I’ll care less about how powerful AI has become and more about who we’ve become after living alongside it.",
         ):
             self.assertIn(phrase, default_panel.group(0))
             self.assertNotIn(phrase, long_panel.group(0))
@@ -806,8 +805,8 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn('data-bio-view="long"', index)
         self.assertIn('id="bio-long" role="tabpanel"', index)
         self.assertIn('<span data-lang="en">About here</span>', index)
-        self.assertIn('class="bio-thesis"', default_panel.group(0))
-        self.assertIn('class="bio-closing"', default_panel.group(0))
+        self.assertIn("<strong>智能的终极价值，不是让机器成为更强大的机器，而是让人成为更有可能的人。</strong>", default_panel.group(0))
+        self.assertIn("<strong>The ultimate value of intelligence is not to make machines more powerful, but to expand the possibilities of who we can become.</strong>", default_panel.group(0))
         self.assertIn("What truly matters is whether an experience changes who you become afterward.", long_panel.group(0))
         self.assertIn("So I began recording both sides.", long_panel.group(0))
         self.assertIn("activateBioView", read("static/js/language.js"))
