@@ -40,8 +40,10 @@ class DiscoveryIdentityTests(unittest.TestCase):
         page = Page(ROOT / 'about/index.html')
         paragraphs = [element for element in page.elements('p')
                       if element.has_class('profile-bio')]
-        chinese, = [element for element in paragraphs if element.attrs.get('data-lang') == 'zh']
-        english, = [element for element in paragraphs if element.attrs.get('data-lang') == 'en']
+        chinese, chinese_question, chinese_research = [
+            element for element in paragraphs if element.attrs.get('data-lang') == 'zh']
+        english, english_question, english_research = [
+            element for element in paragraphs if element.attrs.get('data-lang') == 'en']
         for fact in ['朱振方', 'Zhenfang Zhu', 'Redding AI', '联合创始人', '中国科学技术大学', '理学学士']:
             self.assertIn(fact, chinese.text())
         self.assertTrue(chinese.text().startswith('我是朱振方'))
@@ -49,6 +51,11 @@ class DiscoveryIdentityTests(unittest.TestCase):
         for fact in ['Zhenfang Zhu', 'co-founder', 'Bachelor of Science',
                      'University of Science and Technology of China']:
             self.assertIn(fact, english.text())
+        self.assertIn('把判断留给人', chinese_question.text())
+        self.assertIn('leave the decision to them', english_question.text())
+        for paragraph in (chinese_research, english_research):
+            link, = [element for element in paragraph.walk() if element.tag == 'a']
+            self.assertEqual(link.attrs['href'], 'https://anthesis.ac.cn/')
         works, = page.elements('section', **{'aria-labelledby': 'works-title'})
         work_links = [element.attrs.get('href') for element in works.walk() if element.tag == 'a']
         self.assertCountEqual(work_links, ['/founder-dna/', '/shicao/', '/board/'])
