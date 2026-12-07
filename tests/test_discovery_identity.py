@@ -12,7 +12,7 @@ from test_echoes import Page, is_type, normalized
 ROOT = Path(__file__).resolve().parents[1]
 PERSON_ID = 'https://zhuzhenfang.com/#person'
 COMPANY_URL = 'https://redding-ai.com/'
-COMPANY_ABOUT = COMPANY_URL + 'about.html'
+COMPANY_ABOUT = 'https://www.redding-ai.com/about.html'
 
 
 class DiscoveryIdentityTests(unittest.TestCase):
@@ -54,7 +54,7 @@ class DiscoveryIdentityTests(unittest.TestCase):
         self.assertCountEqual(work_links, ['/founder-dna/', '/shicao/', '/board/'])
         self.assertFalse(page.elements('section', **{'aria-labelledby': 'public-sources-title'}))
         links = [element.attrs.get('href') for element in page.elements('a')]
-        self.assertIn(COMPANY_URL, links)
+        self.assertIn(COMPANY_ABOUT, links)
         self.assertIn('https://github.com/zhenfangzhu', links)
 
     def test_tools_credit_the_same_person_as_the_profiles(self):

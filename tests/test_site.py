@@ -171,8 +171,8 @@ class SiteContractTests(unittest.TestCase):
         visible_text = re.sub(r"</?span(?:\s+[^>]*)?>", "", index + content)
         self.assertNotRegex(content, r"\[List your|href=[\"']#[\"']")
         for phrase in (
-            "I am Zhenfang Zhu (Chinese: 朱振方). I earned my bachelor's degree from the University of Science and Technology of China",
-            "我是朱振方，本科毕业于中国科学技术大学",
+            "I am Zhenfang Zhu (朱振方), a co-founder of",
+            "我是朱振方（Zhenfang Zhu），",
             "中国科学技术大学",
             "Software Systems",
             "软件系统",
@@ -775,14 +775,14 @@ class SiteContractTests(unittest.TestCase):
         self.assertIsNotNone(default_panel)
         self.assertIsNotNone(long_panel)
         for phrase in (
-            "我是朱振方，本科毕业于中国科学技术大学。",
-            "</a> 联合创始人。",
+            "我是朱振方（Zhenfang Zhu），",
+            "阅定未来（Redding AI）</a>联合创始人，本科毕业于中国科学技术大学。",
             "2026 年暑假，我见过几百个孩子",
             "从少数人的能力，变成每个人都能拥有的可能。",
             "从软件的使用者，变成软件的创造者。",
             "最后只剩下一个问题——你到底想做什么？",
-            "I am Zhenfang Zhu (Chinese: 朱振方). I earned my bachelor's degree from the University of Science and Technology of China.",
-            "I am a co-founder of",
+            "I am Zhenfang Zhu (朱振方), a co-founder of",
+            "I earned my bachelor's degree from the University of Science and Technology of China.",
             "During the summer of 2026, I watched hundreds of children",
             "a possibility open to everyone.",
             "what do you actually want to build?",
