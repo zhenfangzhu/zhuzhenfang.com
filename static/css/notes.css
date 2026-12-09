@@ -215,9 +215,35 @@ body .strategy-page {
     border-bottom: 1px solid var(--divider);
 }
 .strategy-essay .belief-title span { display: block; }
+.strategy-toc {
+    margin-top: 1.25rem;
+    color: var(--nav);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+.strategy-toc summary {
+    width: fit-content;
+    padding-block: 0.625rem;
+    color: var(--ink);
+    cursor: pointer;
+}
+.strategy-toc ol {
+    margin: 0.25rem 0 0;
+    padding-inline-start: 2.5em;
+    list-style-type: trad-chinese-informal;
+}
+.strategy-toc a {
+    display: block;
+    padding-block: 0.375rem;
+    color: var(--ink);
+    text-decoration: none;
+}
+.strategy-toc a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.strategy-toc :is(summary, a):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .strategy-essay .belief-body h2 {
     position: relative;
     margin: 0 0 1.5rem;
+    scroll-margin-top: 6rem;
 }
 .strategy-essay .chapter-number {
     color: var(--nav);
