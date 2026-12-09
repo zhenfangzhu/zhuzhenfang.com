@@ -1,0 +1,50 @@
+.winter-essay {
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.winter-essay .belief-header {
+    margin: clamp(1.5rem, 5vw, 4rem) 0 1.75rem;
+}
+.winter-essay .belief-title {
+    font-family: inherit;
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    letter-spacing: normal;
+    text-wrap: balance;
+}
+.winter-essay .belief-title span { display: block; }
+.winter-essay .belief-body {
+    font-size: 1rem;
+    line-height: 1.95;
+    letter-spacing: .02em;
+}
+.winter-essay .dateline {
+    margin-bottom: 2rem;
+    color: var(--secondary);
+    font-size: .9375rem;
+}
+.winter-essay h2 {
+    font-family: inherit;
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin: clamp(3rem, 7vw, 5rem) 0 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--divider);
+}
+.winter-essay .pause { margin-top: 2em; }
+.winter-essay .emphasis {
+    margin-block: 2rem;
+    font-size: 1.25rem;
+    line-height: 1.65;
+    text-wrap: pretty;
+}
+.winter-essay .emphasis strong { font-weight: 650; }
+.winter-essay .question {
+    margin-block: 1.5rem 3rem;
+    font-size: 1.4375rem;
+    font-weight: 600;
+    line-height: 1.68;
+}
+.winter-essay .coda {
+    padding-block: 2rem 1rem;
+    border-top: 1px solid var(--divider);
+}
+.winter-essay .coda p { margin-bottom: .25em; }
