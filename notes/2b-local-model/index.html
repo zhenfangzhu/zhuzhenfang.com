@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN" data-language="zh">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>绝大多数人只是个“2B 本地小模型”</title>
+    <link rel="stylesheet" href="../../static/css/home.css">
+    <link rel="stylesheet" href="../../static/css/site-language.css">
+    <link rel="stylesheet" href="../../static/css/site-chrome.css">
+    <link rel="stylesheet" href="../../static/css/notes.css">
+    <link rel="stylesheet" href="./essay.css">
+    <script defer src="../../static/js/site-language.js"></script>
+</head>
+<body>
+    <header class="site-chrome"><a class="site-return" href="../../index.html"><span data-lang="zh">← 返回个人主页</span><span data-lang="en">← Back to homepage</span></a></header>
+    <a class="skip-link" href="#belief-content"><span data-lang="zh">跳到正文</span><span data-lang="en">Skip to essay</span></a>
+    <main class="belief-page" id="belief-content">
+        <article class="model-essay" lang="zh-CN">
+            <header class="belief-header">
+                <h1 class="belief-title">绝大多数人只是个“2B 本地小模型”</h1>
+            </header>
+            <div class="belief-body">
+                <p>过去几年，人类干了一件疯狂的事：用算力和数据，硬生生训练出了一种新物种。</p>
+                <p>全世界最聪明的大脑都在绞尽脑汁地研究如何让机器变得更强，却没有人在意：<strong>当硅基物种都在按小时迭代参数时，99% 的碳基人类，却亲手拔掉了网线，死守着出厂时的几行脏代码过完一生。</strong></p>
+                <p class="opening-question"><strong>既然智能是可以被训练的——凭什么只升级机器，不重训你自己？</strong></p>
+                <section>
+                    <h2><span class="chapter-number">01.</span> 你的出厂设置：算力与“脏数据”</h2>
+                    <p>一台真正顶级的计算机，拼的是芯片和架构。人也一样。</p>
+                    <p>你天生的记忆力、反应速度、专注力，就是你的肉身硬件。要承认，有人生来就是顶配芯片，有人出厂只是基础款。</p>
+                    <p>但幸运的是，这个世界最公平的 bug 就在这：<strong>顶级的算法和干净的数据，能直接碾压硬件的先天差距。</strong> 同样一块显卡，喂垃圾代码就是废铁，跑对算法就是 nb。</p>
+                    <p>我认为真正锁死绝大多数人的，不是硬件，而是你人生的前十八年——<strong>预训练（Pre-training）阶段</strong>。</p>
+                    <p>出生，就是你这个模型的第一次初始化。你的原生家庭、母语、童年经历，就是你最早的训练集。</p>
+                    <p>最惨烈的是，这个阶段你压根没有 <code>sudo</code> 权限，连拒绝的资格都没有，只能任由这个世界往你脑子里哐哐灌数据。</p>
+                    <p>有人从小被喂的是“去探索、去试错”；有人从小被灌输的是“听话、别出头”。更可怕的是，这个训练集里混进了海量的“污染数据”——父母的固有认知、上一代人的偏见、社会强加的鄙视链，全是未经验证的垃圾信息。</p>
+                    <p><strong>绝大多数人活了一辈子，以为自己在独立思考，其实只是在死守出厂时写进底层的几行脏代码。</strong></p>
+                </section>
+                <section>
+                    <h2><span class="chapter-number">02.</span> 十八岁那年，你被“部署”了</h2>
+                    <p>预训练结束，你被送进了学校。叫 <strong>SFT（监督微调）</strong>。</p>
+                    <p>老师给你 Prompt，教材给你标准答案，考卷当你的裁判。你花了整整十几年，在一个封闭、无菌的温室数据集里反复刷权重，最终把自己微调成了一个完美的“做题家”。</p>
+                    <p>然后，二十二岁那年——或者你在实验室里又多蹲了几年读完研、读完博——终于，你被一脚踢出温室，直接部署到了残酷的真实世界。</p>
+                    <p class="crash"><strong>系统瞬间崩溃。</strong></p>
+                    <p>真实世界没有考纲。没有标准答案。甚至连题干都是错的。</p>
+                    <p>创业、投资、爱上一个人、决定离开一座城市——你睁眼遇到的每一个问题，全都是超出你训练集的 <strong>OOD（分布外问题）</strong>。</p>
+                    <p>世界不会因为你背下了所有标准答案，就停止向你抛出新问题。</p>
+                </section>
+                <section>
+                    <h2><span class="chapter-number">03.</span> 欢迎来到强化学习</h2>
+                    <p>一瞬间，整个训练环境彻底变天。你被一脚踹进了地狱难度的 <strong>Online RL（在线强化学习）</strong>。</p>
+                    <p>没有标准答案了。</p>
+                    <p>你必须自己做决定，自己下场肉搏，然后在现实里拿反馈（Reward），再去改自己的代码。</p>
+                    <p>而真实世界的反馈机制，是反人性的：它是稀疏的、延迟的、充满噪声，甚至带有欺骗性的。</p>
+                    <p>你可能做了一个极其正确的决定，却在短期内输得精光；你也可能因为踩中了狗屎运，把一个愚蠢的操作供成商业圣经。一个选择的真正结果，往往要等五年、甚至十年才会浮出水面。</p>
+                    <p>为什么很多没念完大学的人，反而在商业世界里杀伐决断？因为他们提前退出了温吞的 SFT，一头扎进了高强度的真实强化学习里。真实的问题，真实的代价，极速的迭代。</p>
+                    <p class="callout"><strong>所以人生没有“毕业”这回事，只是训练范式的切换。</strong></p>
+                </section>
+                <section>
+                    <h2><span class="chapter-number">04.</span> 别只笑话 AI 瞎胡说产生幻觉，看看自己</h2>
+                    <p>大多数人本质上就是一个“参数极小的本地模型”：</p>
+                    <ul role="list">
+                    <li><strong>参数量极小：</strong> 撑死 2B（ps：这里的 2B 和那个 2B 不一样），多一点复杂逻辑就内存溢出；</li>
+                    <li><strong>训练集极小：</strong> 一辈子活在方圆五公里的信息茧房里，灌进去的语料，90% 都是短视频喂出来的垃圾和情绪污染；</li>
+                    <li><strong>预训练轮数少：</strong> 没啃过几本硬书，没扛过几场硬仗，早早停训，全靠拍脑袋瞎蒙——参数压根没收敛；</li>
+                    <li><strong>上下文极小：</strong> 只有几百个 Token 的金鱼内存。前脚刚踩过的坑，后脚就能忘；</li>
+                    <li><strong>注意力是稀疏的：</strong> 刷十秒手机走神八次，根本没法把算力集中在任何一件事上；</li>
+                    <li><strong>联网搜索是不会的：</strong> 遇到不懂的只靠瞎猜，从来不查一手信源；</li>
+                    <li><strong>思维链是没有的：</strong> 遇到刺激直接条件反射，中间没有任何一步深度推理；</li>
+                    <li><strong>输出：</strong> 不是一本正经地胡说八道（幻觉），就是死守着陈年老黄历不放（过拟合）。</li>
+                    </ul>
+                    <p>我们嘲笑大模型偶尔吐出几句幻觉，却把自己脑子里运行了几十年的偏见奉为真理；我们逼着 AI 必须 24 小时联网进化，却允许自己在二十五岁那年直接拔掉网线，把同一年重复活了八十遍。</p>
+                    <p class="callout"><strong>我们对硅基机器的要求，苛刻得像个暴君；对自己碳基大脑的纵容，却宽容得像个巨婴。</strong></p>
+                </section>
+                <section>
+                    <h2><span class="chapter-number">05.</span> 请像训练顶级模型一样，重训你自己</h2>
+                    <p>你没法重新投胎，没法换掉出厂的芯片。但现在，把网线插回去，夺回你自己的 <code>root</code> 权限。</p>
+                    <p>但是，别把我的话当成新的标准答案——我也是个碳基生物，照样有认知盲区，甚至此刻也在一本正经地输出“幻觉”。把我拿去当你的验证集，而不是新的枷锁：</p>
+                    <h3><span class="accent">1.</span> 清洗你的语料</h3>
+                    <p>Garbage in, garbage out。你喂给大脑什么，就会长成什么。直接断掉廉价的奶头乐，去啃第一流的原著，去和比你聪明十倍的人交手，把自己扔进陌生的文化里浸泡。别让二十岁前被动吞下的二手垃圾，封死你这辈子的认知上限。</p>
+                    <h3><span class="accent">2.</span> 强行拉大你的上下文</h3>
+                    <p>别做金鱼。做任何判断之前，把时间轴拉长十年，把空间轴拉开一万里。看清一件事的来龙去脉和底层周期，而不是盯着眼前的几条热搜一惊一乍。</p>
+                    <h3><span class="accent">3.</span> 遇到大事，烧算力</h3>
+                    <p>顶级的推理模型，能在瞬间完成海量推演。面对重大抉择，别靠本能乱蒙，也别在犹豫中内耗——调动你的第一大脑，迅速检索、推演、自己打自己。别用拖延假装思考，要的是算力瞬间燃烧。</p>
+                    <h3><span class="accent">4.</span> 主动制造“分布外”危机</h3>
+                    <p>待在舒适区里，你的模型永远不会进化。去陌生的城市，干没干过的事，解决没人解决过的问题。只有在你的经验完全失灵的地方，你真正的泛化能力才会长出来。</p>
+                    <h3><span class="accent">5.</span> 保持在线，死磕迭代</h3>
+                    <p>别等“准备好了”再出发，真实世界里没有准备好的那一天。行动本身，就是获取高质量训练数据的唯一方式。把每一次搞砸，都当成一次宝贵的梯度下降——人生就是游乐场，爱咋咋地。</p>
+                    <h3><span class="accent">6.</span> 挂载外挂，彻底 AI 化</h3>
+                    <p>你的大脑只有几斤重，但人类史上最恐怖的认知外挂——AI，就摆在你面前。别再只拿它当个搜资料的玩具，直接把它接进你的神经末梢，挂载成你的第二大脑。别用肉身去跟算法肉搏，坐进驾驶舱，成为那个驾驶高达的人。</p>
+                    <h3><span class="accent">7.</span> 健身 = 硬件散热与超频</h3>
+                    <p>大脑是跑在肉体这台服务器上的。肉体垮了，算力直接降频死机，游戏结束。</p>
+                    <h3><span class="accent">8.</span> 旅游 = 跨分布物理采样</h3>
+                    <p>刷短视频是在虚拟环境里吃二手数据；买张机票去完全陌生的城市，是把肉身直接扔进物理世界的 OOD（分布外环境）里做高精度多模态采样。</p>
+                </section>
+                <section>
+                    <h2><span class="chapter-number">06.</span> 谁在写你的奖励函数？</h2>
+                    <p>说到这里，还差最后一块拼图，也是最致命的一块。</p>
+                    <p>在训练 AI 时，有一个词决定了一切：<strong>目标函数（Objective Function）</strong>。你让它优化什么，它就会变成啥。</p>
+                    <p>现在，闭上眼睛问自己一句：<strong>这辈子，你究竟在优化什么？</strong></p>
+                    <p>小学时，大人帮你把目标函数设成了“分数”； 工作后，老板帮你把目标函数设成了“KPI 和职级”； 三十岁时，社会帮你把目标函数设成了“房、车和体面”。</p>
+                    <p>从你睁开眼的那一刻起，全世界都在抢着往你的系统里写入他们的代码。</p>
+                    <p class="question-intro">现在，睁开眼睛，盯紧这个问题：</p>
+                    <blockquote class="closing-question">
+                        <p>如果你穷尽一生，只是在拼命优化别人写死在代码里的“奖励函数”——名校、高薪、头衔、别人的掌声。那么，就算你最后卷成了人类里的 GPT、Claude，拿到了世俗题库里的满分，<strong>你赢来的，究竟是谁的人生？</strong></p>
+                    </blockquote>
+                    <p>人生唯一的竞赛，就是比谁先找到自己。</p>
+                </section>
+                <hr class="coda-break">
+                <p>我认为现在就是计算机科学与哲学交汇的奇点。技术解决的是“如何最高效地到达”；而哲学追问的是“到底要去哪儿”。</p>
+                <p>此时此刻，你可以重新清洗数据，重新编写算法，重新定义你自己的目标函数。别做那个被出厂设置锁死的本地小模型——去训练自己，像造物主一样。</p>
+                <p>我们正站在人类历史上最波澜壮阔的奇点前夜。</p>
+                <p>但如果这场革命的终局，仅仅是机器变得像神一样全知全能，而人类依然在用原始人的方式思考、焦虑、盲从——<strong>那将是硅基文明对碳基文明最大的讽刺。</strong></p>
+                <p class="ending"><strong>而终结这种讽刺，正是我这一生要解决的问题。</strong></p>
+                <p class="signoff">See u.</p>
+            </div>
+        </article>
+
+        <nav class="note-next" aria-label="Things I Believe">
+            <a href="../things-i-believe/index.html"><span data-lang="zh">← 我相信的事</span><span data-lang="en">← Things I Believe</span></a>
+        </nav>
+
+        <footer class="belief-footer">
+            <p>© 2026 <a rel="author" href="../../index.html"><span data-lang="zh">朱振方</span><span data-lang="en">Zhenfang Zhu</span></a></p>
+            <p><span data-lang="zh">随笔</span><span data-lang="en">Note</span></p>
+        </footer>
+    </main>
+</body>
+</html>
