@@ -21,6 +21,10 @@
     const scanPhoto = byId("scan-photo");
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const metadata = window.photoMetadata;
+    const inspector = window.photoInspector;
+    const details = window.photoDetails;
+    const maskBefore = byId("mask-before");
+    let masked = maskBefore.checked;
     const fields = {
         gps: ["GPS 定位", "GPS coordinates", "GPS"],
         location: ["地点名称", "Place name", "PLACE"],
@@ -34,6 +38,7 @@
         comment: ["文字备注", "Comments", "NOTES"],
         thumbnail: ["内嵌缩略图", "Thumbnail", "THUMB"],
         history: ["编辑记录", "Edit history", "HISTORY"],
+        shooting: ["拍摄参数", "Camera settings", "SETTINGS"],
         other: ["其他附加信息", "Other metadata", "EXTRA"],
         tail: ["文件尾部数据", "Trailing data", "TRAILER"]
     };
@@ -44,7 +49,7 @@
         [["author", "comment"], "姓名和文字", "Names and text", "署名或备注里可能有真名、单位或私人留言。", "Credits and comments can reveal real names, employers or private notes."],
         [["time"], "时间记录", "Timestamps", "结合画面里的地标，别人可能推测你什么时候去过那里。", "A timestamp and a recognizable landmark could reveal when you were there."],
         [["thumbnail"], "内嵌缩略图", "Thumbnail", "旧缩略图有时还留着裁剪或打码前的画面。", "An old thumbnail may still show areas you cropped out or covered up."],
-        [["camera", "lens", "software", "history"], "拍摄与编辑", "Equipment", "别人可能看出你用什么设备拍照、用什么软件修图。", "These details can reveal what you use to take or edit photos."],
+        [["camera", "lens", "software", "history", "shooting"], "拍摄与编辑", "Equipment", "别人可能看出你用什么设备拍照、用什么软件修图。", "These details can reveal what you use to take or edit photos."],
         [["other", "tail"], "额外记录", "Extra data", "文件里还附带了画面之外的数据，副本不会保留这些内容。", "The copy will drop extra data stored alongside the picture."]
     ];
     const sensitive = new Set(["gps", "location", "bodySerial", "lensSerial", "author"]);
@@ -113,34 +118,56 @@
         detail.textContent = value;
         entry.append(name, detail);
         list.append(entry);
+        return detail;
     }
 
     function renderReport() {
-        const {findings, partial} = currentPhoto;
+        const {findings, partial, info} = currentPhoto;
         const count = findings.length;
         const result = stage === "result";
         terminal.dataset.found = String(count > 0);
         let title, note;
         if (result) {
-            title = count ? text(`清理完成　${count} → 0 项`, `Metadata fields　${count} → 0`) : text("干净副本已生成", "Clean copy ready");
-            note = count ? text("副本已移除以下信息，原图保持不变。", "Removed from the copy. Your original is unchanged.") : text("复查副本时未发现附加信息。", "No metadata found in the copy.");
+            title = count ? text(`清理完成　${count} → 0`, `Metadata categories　${count} → 0`) : text("干净副本已生成", "Clean copy ready");
+            note = count ? text(`副本已移除以下 ${count} 类信息，格式和尺寸仍可查看。`, "Removed from the copy. Format and dimensions remain visible.") : text("复查副本时未发现常见隐私信息。", "No common privacy fields found in the copy.");
         } else {
-            title = count ? text(`发现 ${count} 项附加信息`, `${count} metadata ${count === 1 ? "field" : "fields"} found`) :
+            title = count ? text(`发现 ${count} 类附加信息`, `${count} metadata ${count === 1 ? "category" : "categories"} found`) :
                 partial ? text("只能检查部分信息", "Limited scan") : text("未发现常见隐私信息", "No common privacy fields found");
-            note = count ? text("敏感内容已打码，清理只会生成新副本。", "Sensitive details are masked. Only the copy will change.") :
-                text("仍可生成一份只保留画面的副本。", "You can still make a copy from just the image pixels.");
+            if (masked) note = text("原值已隐藏，点击「显示原值」查看。", "Values masked. Select Show values to inspect them.");
+            else if (info.locations.length) note = text("原图记录了拍摄坐标。", "Location recorded in the original.");
+            else if (findings.some(item => item.key === "gps")) note = text("GPS 信息不完整，无法确认坐标。", "Incomplete GPS data. Coordinates cannot be confirmed.");
+            else note = text("未读到 GPS 坐标。", "No GPS coordinates found.");
         }
-        if (partial) note += text(" 原图有部分信息无法读取，统计只包含已识别项。", " Some source data could not be read. Counts include only recognized fields.");
+        if (partial && !result) note += text(" 部分数据无法完整读取，报告只列出能识别的内容。", " Some source data could not be fully read. Only recognized fields are listed.");
+        byId("mask").hidden = result;
+        byId("mask-label").textContent = masked ? text("显示原值", "Show values") : text("隐藏原值", "Hide values");
+        byId("mask").classList.toggle("masked", masked);
+        if (masked && !result) details.clear();
+        else details.render(info, result);
         byId("stage-title").textContent = title;
         byId("status-note").textContent = note;
         byId("fields").replaceChildren();
-        byId("fields").hidden = !count;
         findings.forEach(({key, value}, i) => {
-            const label = fields[key][language()];
-            const detail = result ? text("✓ 已清除", "✓ Removed") :
-                value || (sensitive.has(key) ? text("已隐藏", "Hidden") : text("已检测到", "Detected"));
-            row(byId("fields"), label, detail, sensitive.has(key), i);
+            if (!result && !masked && key === "gps" && info.locations.length) return;
+            let label = fields[key][language()];
+            const raw = !result && !masked && info.values.get(key);
+            if (key === "other" && raw && info.rows.some(row => row.name === "ImageUniqueID" && row.value === raw)) {
+                label = text("图像唯一标识", "Image ID");
+            }
+            const detail = result ? text("✓ 已清除", "✓ Removed") : masked ?
+                (key.endsWith("Serial") && value ? value : "••••••") :
+                raw || text("未能解读原值", "Value unreadable");
+            const cell = row(byId("fields"), label, detail, sensitive.has(key), i);
+            if (detail.length > 30) cell.parentElement.classList.add("long");
+            if (detail.length > 64) {
+                const more = document.createElement("details");
+                const summary = document.createElement("summary");
+                summary.textContent = detail.slice(0, 24) + "…";
+                more.append(summary, document.createTextNode(detail));
+                cell.replaceChildren(more);
+            }
         });
+        byId("fields").hidden = !byId("fields").childElementCount;
         byId("risk-list").replaceChildren();
         if (result) return;
         for (const [keys, titleZh, titleEn, descZh, descEn] of riskGroups) {
@@ -148,6 +175,8 @@
             if (present.length) row(byId("risk-list"), text(titleZh, titleEn), text(descZh, descEn), present.some(f => sensitive.has(f.key)));
         }
         byId("risks").hidden = !count;
+        byId("erase").hidden = !currentPhoto.source;
+        byId("read-only").hidden = Boolean(currentPhoto.source);
         byId("erase").textContent = count ? text("执行隐私擦除", "Erase metadata") : text("生成干净副本", "Make a clean copy");
     }
 
@@ -170,17 +199,28 @@
         errorKey = key;
         const busy = next === "erase" || next === "scan";
         choose.hidden = next !== "choose";
+        byId("mask-option").hidden = next !== "choose";
         terminal.hidden = next === "choose";
         terminal.dataset.stage = next;
+        workspace.dataset.stage = next;
+        byId("idle-title").hidden = next !== "choose";
         byId("mode-code").textContent = {scan:"SCANNING", review:"SCAN REPORT", erase:"WIPING", result:"VERIFIED"}[next] || "";
         byId("review").hidden = next !== "review";
         byId("result").hidden = next !== "result";
         preview.hidden = next !== "result";
         byId("processing").hidden = !busy;
         if (busy || next === "choose") {
+            details.clear();
+            byId("mask").hidden = true;
+            byId("no-preview").hidden = true;
+            terminal.classList.remove("read-only");
             byId("fields").replaceChildren();
             byId("fields").hidden = true;
             byId("risk-list").replaceChildren();
+        }
+        if (next === "review" && !currentPhoto.source) {
+            terminal.classList.add("read-only");
+            byId("no-preview").hidden = false;
         }
         translate();
         if (next === "choose") return;
@@ -199,7 +239,7 @@
         const lines = terminal.querySelector(".registers");
         lines.replaceChildren();
         if (kind === "scan") {
-            for (const command of ["> READ IMAGE", "> INSPECT METADATA", "> MASK IDENTIFIERS"]) {
+            for (const command of ["> READ IMAGE", "> INSPECT METADATA", masked ? "> MASK IDENTIFIERS" : "> READ ORIGINAL VALUES"]) {
                 const line = document.createElement("div");
                 line.textContent = command;
                 lines.append(line);
@@ -208,7 +248,7 @@
         const registers = findings.map(({key, value}) => {
             const line = document.createElement("div");
             const field = document.createElement("samp");
-            field.textContent = value ? value.slice(0, 15) : "••••••••";
+            field.textContent = !masked && value ? value.slice(0, 15) : "••••••••";
             line.append(fields[key][2], field);
             lines.append(line);
             return field;
@@ -295,13 +335,19 @@
         const bytes = new Uint8Array(await file.arrayBuffer());
         if (generation !== current) return;
         const mime = codec.identify(bytes);
-        const report = metadata.inspect(bytes, mime);
+        const report = metadata.inspect(bytes, mime, {details:true});
+        const info = await inspector.read(bytes, {type:mime, name:file.name, size:file.size, lastModified:file.lastModified}, report);
+        if (generation !== current) return;
         const source = new Image();
         const url = URL.createObjectURL(file.slice(0, file.size, mime));
         try {
             source.src = url;
             await source.decode();
         } catch {
+            if (["image/heic", "image/avif", "image/webp"].includes(mime) && info.rows.some(row => row.source !== "File")) {
+                byId("specs").textContent = mime.slice(6).toUpperCase() + " · " + fileSize(file.size);
+                return {mime, info, findings:info.findings, partial:info.partial};
+            }
             throw new Error("decode");
         } finally {
             URL.revokeObjectURL(url);
@@ -309,16 +355,18 @@
         if (generation !== current) return;
         const {naturalWidth: width, naturalHeight: height} = source;
         codec.checkSize(width, height);
+        info.rows.unshift({source:"File", name:"DisplaySize", value:width + " × " + height + " px", raw:"", id:""});
         const scale = Math.min(1, 640 / Math.max(width, height));
         scanPhoto.width = Math.max(1, Math.round(width * scale));
         scanPhoto.height = Math.max(1, Math.round(height * scale));
         scanPhoto.getContext("2d").drawImage(source, 0, 0, scanPhoto.width, scanPhoto.height);
         specs(mime, width, height, file.size);
-        return {source, mime, width, height, ...report};
+        return {source, mime, width, height, info, findings:info.findings, partial:info.partial};
     }
 
     async function process(files) {
         if (!files.length || stage === "scan" || stage === "erase") return;
+        masked = maskBefore.checked;
         const [file] = files;
         const count = files.length;
         reset();
@@ -362,20 +410,25 @@
     }
 
     async function erase() {
-        if (stage !== "review" || !currentPhoto) return;
+        if (stage !== "review" || !currentPhoto?.source) return;
         prepareSound();
         const current = generation;
         const {findings, width, height} = currentPhoto;
         try {
             const animation = animate("erase", findings);
             show("erase");
+            currentPhoto.info = null;
             const encoded = await encode(currentPhoto);
             if (current !== generation) return;
             currentPhoto.source.removeAttribute("src");
             currentPhoto.source = null;
             const clean = await codec.cleanExport(encoded);
-            const scanned = metadata.inspect(new Uint8Array(await clean.arrayBuffer()), clean.type);
+            const cleanBytes = new Uint8Array(await clean.arrayBuffer());
+            const scanned = metadata.inspect(cleanBytes, clean.type);
             if (scanned.partial || scanned.findings.length || !(await codec.verifyExport(clean))) throw new Error("verify");
+            const filename = clean.type === "image/jpeg" ? "clean-photo.jpg" : "clean-photo.png";
+            const info = await inspector.read(cleanBytes, {type:clean.type, name:filename, size:clean.size, width, height}, scanned);
+            if (info.findings.length) throw new Error("verify");
             if (current !== generation) return;
             outputURL = URL.createObjectURL(clean);
             preview.src = outputURL;
@@ -386,7 +439,8 @@
             if (current !== generation) return;
             scanPhoto.width = scanPhoto.height = 1;
             currentPhoto.findings = findings.map(({key}) => ({key}));
-            download.download = clean.type === "image/jpeg" ? "clean-photo.jpg" : "clean-photo.png";
+            currentPhoto.info = info;
+            download.download = filename;
             download.href = outputURL;
             specs(clean.type, width, height, clean.size);
             show("result");
@@ -405,6 +459,11 @@
     }
     updateSound();
     choose.disabled = false;
+    byId("mask").addEventListener("click", () => {
+        if (stage !== "review") return;
+        masked = !masked;
+        renderReport();
+    });
     byId("erase").addEventListener("click", erase);
     byId("cancel").addEventListener("click", () => { reset(); choose.focus(); });
     byId("skip-scan").addEventListener("click", () => activeEffect?.stop());

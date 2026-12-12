@@ -144,3 +144,35 @@ test("unsupported, truncated and cyclic structures cannot yield a full inspectio
     }
     assert.ok(inspect(bytes([255, 216, 255, 225, 255, 255]), "image/jpeg").partial);
 });
+
+test("source values are opt-in and never replace the masked summary", () => {
+    const iptc = segment(0xed, "Photoshop 3.0\0", "8BIM", [4,4,0,0,0,0,0,10,0x1c,2,90,0,5], "Paris");
+    const xmp = segment(0xe1, "http://ns.adobe.com/xap/1.0/\0",
+        '<rdf:Description exif:GPSLongitude="121,10E"><dc:creator><rdf:Seq>',
+        "<rdf:li>Example</rdf:li></rdf:Seq></dc:creator></rdf:Description>");
+    const data = bytes(jpeg(segment(0xe1, "Exif\0\0", exif()), xmp, iptc, segment(0xfe, "Hidden comment")), Buffer.alloc(40, 255));
+    const masked = inspect(data, "image/jpeg");
+    const {entries, ...summary} = inspect(data, "image/jpeg", {details:true});
+    assert.deepEqual(masked, summary);
+    assert.doesNotMatch(JSON.stringify(masked), /1234567890|Private Owner|Paris|Hidden comment|121,10E/);
+    const values = Object.fromEntries(entries.map(({source, name, value}) => [source + "." + name, value]));
+    assert.equal(values["EXIF.0xA431"], "1234567890");
+    assert.equal(values["EXIF.0x013B"], "Private Owner");
+    assert.equal(values["EXIF.JPEGInterchangeFormatLength"], "4 B");
+    assert.equal(values["XMP.exif:GPSLongitude"], "121,10E");
+    assert.equal(values["XMP.dc:creator"], "Example");
+    assert.equal(values["IPTC.2:90"], "Paris");
+    assert.equal(values["JPEG.COM"], "Hidden comment");
+    assert.match(values["JPEG.After EOI"], /^40 B · (ff ){16}…$/);
+});
+
+test("PNG source text and binary previews are bounded, with explicit truncation", () => {
+    const data = png(pngChunk("tEXt", "Author\0Andr", [233]), pngChunk("iTXt", "Comment\0\0\0\0\0中文"),
+        pngChunk("tEXt", "Title\0", "x".repeat(5000)), pngChunk("tIME", [7, 232, 12, 8, 11, 30, 9]));
+    const {entries} = inspect(data, "image/png", {details:true});
+    assert.deepEqual(entries.map(entry => entry.value), ["André", "中文", "x".repeat(4096) + "…", "2024-12-08 11:30:09 UTC"]);
+    const repeated = jpeg(...Array.from({length: 520}, () => segment(0xfe, "abc")));
+    const report = inspect(repeated, "image/jpeg", {details:true});
+    assert.equal(report.entries.length, 512);
+    assert.equal(report.partial, true);
+});

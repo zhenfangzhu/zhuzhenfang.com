@@ -1,5 +1,5 @@
 // Read only known metadata structures, never search the compressed image for strings.
-// Only the masked report leaves this module. Removal is a separate, pixel-only export.
+// The default report is masked. Only the local inspector opts in to original values.
 (() => {
     "use strict";
     const view = data => new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -44,10 +44,29 @@
         return "";
     }
 
-    function inspect(bytes, mime) {
+    function inspect(bytes, mime, {details = false} = {}) {
         const items = new Map();
+        const entries = [];
         let partial = false;
         let budget = 2 * 1024 * 1024;
+        // Bounded fallback for tags the detailed parser cannot decode. Values are
+        // untrusted plain text; never interpolate them into HTML or URLs.
+        function record(key, source, name, value) {
+            if (!details || !key || !value) return;
+            if (entries.length >= 512) { partial = true; return; }
+            if (value instanceof Uint8Array) {
+                const hex = Array.from(value.subarray(0, 16), x => x.toString(16).padStart(2, "0")).join(" ");
+                value = value.length + " B · " + hex + (value.length > 16 ? " …" : "");
+            }
+            entries.push({key, source, name, value});
+        }
+        function original(data, encoding = "utf-8") {
+            if (!details) return "";
+            if (entries.length >= 512) { partial = true; return ""; }
+            const reader = encoding === "utf-8" ? decoder : new TextDecoder(encoding);
+            const value = reader.decode(data.subarray(0, 4096)).replace(/\0+$/, "").trim();
+            return value + (data.length > 4096 ? "…" : "");
+        }
         function add(key, value = "", preferred = false) {
             if (key && (!items.has(key) || preferred)) items.set(key, mask(key, value));
         }
@@ -80,7 +99,19 @@
                     const tag = u16(p), type = u16(p + 2), n = u32(p + 4), value = u32(p + 8);
                     if (!n) continue;
                     if (kind === "gps") {
-                        if ((tag === 2 || tag === 4) && type === 5 && n === 3 && value + 24 <= data.length && u32(value + 4)) add("gps");
+                        if ((tag === 2 || tag === 4) && type === 5 && n === 3 && value + 24 <= data.length && u32(value + 4)) {
+                            add("gps");
+                            if (details) {
+                                const dms = [0, 8, 16].map(i => u32(value+i) + "/" + u32(value+i+4));
+                                record("gps", "EXIF", tag === 2 ? "GPSLatitude" : "GPSLongitude", dms.join(", "));
+                            }
+                        }
+                        if ((tag === 1 || tag === 3) && type === 2 && n === 2) {
+                            const ref = text(data.subarray(p + 8, p + 10));
+                            if (tag === 1 ? /^[NS]$/.test(ref) : /^[EW]$/.test(ref)) {
+                                record("gps", "EXIF", tag === 1 ? "GPSLatitudeRef" : "GPSLongitudeRef", ref);
+                            }
+                        }
                         continue;
                     }
                     if (kind === "thumb") {
@@ -92,16 +123,30 @@
                         directory(value, tag === 34853 ? "gps" : "exif");
                         continue;
                     }
-                    if (tag === 37500) { add("other"); continue; } // manufacturer notes
+                    if (tag === 37500) {
+                        add("other");
+                        const at = n <= 4 ? p + 8 : value;
+                        if (type === 7 && at + n <= data.length) record("other", "EXIF", "MakerNote", data.subarray(at, at + n));
+                        continue;
+                    }
                     const key = exifKeys[tag];
                     if (!key || ![1, 2, 7].includes(type)) continue;
                     const at = n <= 4 ? p + 8 : value;
                     if (at + n > data.length) { partial = true; continue; }
-                    const raw = data.subarray(at, at + Math.min(n, 256));
-                    const s = text(tag === 37510 && /^(ASCII|UNICODE|JIS)/.test(text(raw)) ? raw.subarray(8) : raw);
-                    if (s) add(key, s, tag === 272 || tag === 36867);
+                    const raw = data.subarray(at, at + n);
+                    const header = tag === 37510 && /^(ASCII|UNICODE|JIS)/.exec(text(raw));
+                    const payload = header ? raw.subarray(8) : raw;
+                    const s = text(payload.subarray(0, header ? 248 : 256));
+                    if (!s) continue;
+                    add(key, s, tag === 272 || tag === 36867);
+                    const encoding = tag >= 40091 && tag <= 40095 ? "utf-16le" :
+                        header && header[0] === "UNICODE" ? (le ? "utf-16le" : "utf-16be") : "utf-8";
+                    record(key, "EXIF", "0x" + tag.toString(16).toUpperCase().padStart(4, "0"), original(payload, encoding));
                 }
-                if (thumb && length && thumb + length <= data.length) add("thumbnail");
+                if (thumb && length && thumb + length <= data.length) {
+                    add("thumbnail");
+                    record("thumbnail", "EXIF", "JPEGInterchangeFormatLength", length + " B");
+                }
                 if (kind === "main") directory(u32(offset + 2 + count * 12), "thumb");
             }
             directory(u32(4), "main");
@@ -123,11 +168,23 @@
                     : /^\s*=\s*["']([^"']{1,256})["']/.exec(tail);
                 if (!value) continue;
                 const s = value[1].trim();
-                if (s) add(key, s, name === "datetimeoriginal" || name === "model");
+                const tagName = match[0].slice(1);
+                if (s) {
+                    add(key, s, name === "datetimeoriginal" || name === "model");
+                    const truncated = match[0][0] === "<" && value[1].length === 256 && tail[value[0].length] !== "<";
+                    record(key, "XMP", tagName, s + (truncated ? "…" : ""));
+                }
                 else if (["history", "author", "comment", "thumbnail"].includes(key)) {
                     const list = tail.slice(value[0].length);
-                    if (/^\s*<rdf:(?:Seq|Bag|Alt)>\s*<rdf:li(?:\s[^<>]{0,200})?>\s*[^<\s]/.test(list) ||
-                        (key === "history" && /^\s*<rdf:Seq>\s*<rdf:li\b/.test(list))) add(key);
+                    const first = /^\s*<rdf:(?:Seq|Bag|Alt)>\s*<rdf:li(?:\s[^<>]{0,200})?>\s*([^<\s][^<]*)/.exec(list);
+                    if (first) {
+                        add(key);
+                        record(key, "XMP", tagName, first[1].trim() + (first[0].length === list.length ? "…" : ""));
+                    } else if (key === "history" && /^\s*<rdf:Seq>\s*<rdf:li\b/.test(list)) {
+                        add(key);
+                        const action = /\bstEvt:action=["']([^"']+)["']/.exec(list);
+                        if (action) record(key, "XMP", "stEvt:action", action[1]);
+                    }
                 }
             }
         }
@@ -139,8 +196,13 @@
             for (let i = 0; i + 5 <= data.length && data[i] === 0x1c;) {
                 const size = v.getUint16(i + 3);
                 if (size >= 0x8000) { partial = true; return; }
-                const s = text(checked(data, i + 5, size));
-                if (data[i+1] === 2 && s) add(labels[data[i+2]], s);
+                const payload = checked(data, i + 5, size);
+                const s = text(payload);
+                const id = data[i+2];
+                if (data[i+1] === 2 && labels[id] && s) {
+                    add(labels[id], s);
+                    record(labels[id], "IPTC", "2:" + id, original(payload));
+                }
                 i += 5 + size;
             }
         }
@@ -155,7 +217,10 @@
                 const block = checked(data, p + 4, size);
                 if (id === 0x0404) iptc(block);
                 if (id === 0x0424) xmp(block);
-                if ((id === 0x0409 || id === 0x040c) && size > 28) add("thumbnail");
+                if ((id === 0x0409 || id === 0x040c) && size > 28) {
+                    add("thumbnail");
+                    record("thumbnail", "Photoshop", "Thumbnail", (size - 28) + " B");
+                }
                 i = p + 4 + size + (size & 1);
             }
         }
@@ -169,7 +234,10 @@
                 while (bytes[i] === 0xff) i++;
                 const marker = bytes[i++];
                 if (marker === 0xd9) {
-                    if (i < bytes.length) add("tail");
+                    if (i < bytes.length) {
+                        add("tail");
+                        record("tail", "JPEG", "After EOI", bytes.subarray(i));
+                    }
                     return;
                 }
                 const size = v.getUint16(i);
@@ -183,8 +251,14 @@
                     else if (marker === 0xe1 && text(block).startsWith("http://ns.adobe.com/xap/1.0/")) xmp(block.subarray(29));
                     else if (marker === 0xe1) partial = true;
                     else if (marker === 0xed && signature === "Phot") photoshop(block);
-                    else if (marker === 0xfe && text(block)) add("comment");
-                    else if (marker === 0xe0 && signature === "JFIF" && block[12] && block[13]) add("thumbnail");
+                    else if (marker === 0xfe && text(block)) {
+                        add("comment");
+                        record("comment", "JPEG", "COM", original(block));
+                    } else if (marker === 0xe0 && signature === "JFIF" && block[12] && block[13]) {
+                        add("thumbnail");
+                        const size = 3 * block[12] * block[13];
+                        if (block.length >= size + 14) record("thumbnail", "JPEG", "JFIF Thumbnail", size + " B");
+                    }
                 }
                 if (marker === 0xda) {
                     // Stuffed FF bytes and restart markers are inside the scan.
@@ -203,7 +277,8 @@
         function pngText(block, type) {
             const zero = block.indexOf(0);
             if (zero < 1 || zero > 79) { partial = true; return; }
-            const name = text(block.subarray(0, zero)).toLowerCase();
+            const keyword = text(block.subarray(0, zero));
+            const name = keyword.toLowerCase();
             let p = zero + 1;
             const compressed = type === "zTXt" || (type === "iTXt" && block[p]);
             if (type === "iTXt") {
@@ -218,8 +293,13 @@
                 if (compressed) partial = true;
                 else xmp(block.subarray(p));
             } else {
-                const s = compressed ? "" : text(block.subarray(p));
-                if (compressed || s) add(textKeys.get(name) || "other", s);
+                const payload = block.subarray(p);
+                const s = compressed ? "" : text(payload);
+                const key = textKeys.get(name) || "other";
+                if (compressed || s) {
+                    add(key, s);
+                    record(key, "PNG", keyword, compressed ? payload : original(payload, type === "tEXt" ? "latin1" : "utf-8"));
+                }
             }
         }
 
@@ -242,10 +322,19 @@
                 limit(size);
                 if (type === "EXIF" || type === "eXIf") exif(block);
                 else if (type === "XMP ") xmp(block);
-                else if (type === "tIME") add("history");
+                else if (type === "tIME") {
+                    add("history");
+                    if (size === 7) {
+                        const [month, day, h, m, s] = Array.from(block.subarray(2), x => String(x).padStart(2, "0"));
+                        record("history", "PNG", type, view(block).getUint16(0) + `-${month}-${day} ${h}:${m}:${s} UTC`);
+                    }
+                }
                 else pngText(block, type);
             }
-            if (i < bytes.length) add("tail");
+            if (i < bytes.length) {
+                add("tail");
+                record("tail", webp ? "WebP" : "PNG", webp ? "After RIFF" : "After IEND", bytes.subarray(i));
+            }
             if (i > bytes.length || (webp && i !== end) || (!webp && nameAt(bytes, i - 8) !== "IEND")) partial = true;
         }
 
@@ -320,7 +409,7 @@
             partial = true;
         }
         const findings = order.filter(key => items.has(key)).map(key => ({key, value: items.get(key)}));
-        return { findings, partial };
+        return details ? { findings, partial, entries } : { findings, partial };
     }
 
     if (typeof module !== "undefined") module.exports = { inspect };

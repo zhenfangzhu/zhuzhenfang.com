@@ -121,7 +121,7 @@ test('the photo page loads local code only and forbids network calls and form su
     const digest = createHash('sha256').update(bootstrap).digest('base64');
     assert.ok(policy.split('; ').includes("script-src 'self' 'sha256-" + digest + "'"));
     for (const [, src] of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
-        assert.match(src, /^\.\.\/static\/js\/(site-language|photo-cleaner|photo-codec|photo-metadata)\.js\?v=\d+$/);
+        assert.match(src, /^\.\.\/static\/(?:js\/(?:site-language|photo-cleaner|photo-codec|photo-metadata|photo-location|photo-inspector|photo-details|photo-viewfinder)|vendor\/exifreader\/exif-reader)\.js\?v=\d+$/);
     }
 });
 
@@ -133,7 +133,7 @@ test('local previews resolve the homepage and photo tool styles and scripts from
         const file = new URL(path, root);
         const html = readFileSync(file, 'utf8');
         const resources = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:href|src)="([^"]+\.(?:css|js)\?[^"]+)"/g)];
-        assert.equal(resources.length, path.startsWith('photo-cleaner/') ? 8 : 4);
+        assert.equal(resources.length, path.startsWith('photo-cleaner/') ? 13 : 4);
         for (const [, ref] of resources) {
             const url = new URL(ref, file);
             assert.ok(url.href.startsWith(root.href + 'static/'), path + ' ' + ref);
