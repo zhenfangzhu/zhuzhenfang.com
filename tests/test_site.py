@@ -615,35 +615,30 @@ class SiteContractTests(unittest.TestCase):
             self.assertIn(action, page)
             self.assertIn('aria-labelledby="dreams-title"', page)
 
-    def test_make_it_exist_note_is_bilingual_and_linked_from_every_homepage(self):
-        note = read("notes/make-it-exist/index.html")
-        sitemap = read("sitemap.xml")
-
-        for path, title in (
-            ("index.html", "让它存在"),
-            ("zh/index.html", "让它存在"),
-            ("en/index.html", "Make It Exist"),
+    def test_make_it_exist_editions_are_static_and_linked_from_their_homepages(self):
+        zh = "/notes/make-it-exist/"
+        en = "/en/notes/make-it-exist/"
+        self.assertIn('class="index-row" href="https://anthesis.ac.cn/en/"', read("en/index.html"))
+        for route, language, home, opening in (
+            (zh, "zh-CN", "zh/index.html", "把原本不存在的东西，带到这个世界里。"),
+            (en, "en", "en/index.html", "Bringing something that did not exist into this world."),
         ):
-            homepage = read(path)
-            self.assertIn('href="/notes/make-it-exist/"', homepage)
-            self.assertIn(title, homepage)
-
-        for phrase in (
-            "把原本不存在的东西，带到这个世界里。",
-            "Creator.",
-            "Bringing something that did not exist into this world.",
-            "I want to see how many things that did not exist",
-        ):
-            self.assertIn(phrase, note)
-
-        self.assertIn('<link rel="canonical" href="https://zhuzhenfang.com/notes/make-it-exist/">', note)
-        self.assertIn('data-title-en="Make It Exist | Zhenfang Zhu"', note)
-        self.assertIn("site-language.js", note)
-        self.assertIn("<loc>https://zhuzhenfang.com/notes/make-it-exist/</loc>", sitemap)
-        self.assertNotIn('class="essay-byline"', note)
-        self.assertIn('/static/css/notes.css', note)
-        self.assertEqual(note.count('class="essay-pair"'), 4)
-        self.assertNotIn('<strong>Creator.</strong>', note)
+            with self.subTest(route=route):
+                page = read(route.strip("/") + "/index.html")
+                self.assertIn(f'<html lang="{language}"', page)
+                self.assertIn(opening, page)
+                self.assertIn("Creator.", page)
+                self.assertNotIn('<strong>Creator.</strong>', page)
+                self.assertEqual(page.count('class="essay-pair"'), 2)
+                self.assertNotIn('class="essay-byline"', page)
+                self.assertIn('/static/css/notes.css', page)
+                self.assertIn(f'href="{route}"', read(home))
+                self.assertIn(f'href="{route}"', read("index.html"))
+                self.assertIn(f'<link rel="canonical" href="https://zhuzhenfang.com{route}">', page)
+                self.assertIn(f'<loc>https://zhuzhenfang.com{route}</loc>', read("sitemap.xml"))
+                for tag, target in (("zh-CN", zh), ("en", en)):
+                    self.assertIn(f'hreflang="{tag}" href="https://zhuzhenfang.com{target}"', page)
+                    self.assertIn(f'<a href="{target}" role="menuitemradio"', page)
 
     def test_shipping_manifesto_is_an_independent_article(self):
         note = read("notes/shipping-is-thinking/index.html")
