@@ -414,6 +414,10 @@ html[data-language="zh"] .bio-view-panel [data-lang="zh"] {
     margin-top: 2.75rem;
 }
 
+#tools {
+    scroll-margin-top: 88px;
+}
+
 .content-stack>.content-section:first-child {
     margin-top: 0;
 }

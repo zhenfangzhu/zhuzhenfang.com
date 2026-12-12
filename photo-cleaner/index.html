@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN" data-language="zh" data-language-default="browser">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JxC2RBICZ8ukVAeQXCkVq6NqBKvwbvSqWMgowTzg4l4='; style-src 'self'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+    <meta name="referrer" content="no-referrer">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#151514" media="(prefers-color-scheme: dark)">
+    <title>照片隐私清理 | 朱振方</title>
+    <meta name="description" content="在浏览器本地清除照片的 EXIF、GPS 位置、设备序列号、拍摄时间等元数据，下载干净副本。无需上传照片。">
+    <link rel="canonical" href="https://zhuzhenfang.com/photo-cleaner/">
+    <meta property="og:title" content="照片隐私清理 | 朱振方">
+    <meta property="og:description" content="移除照片中的设备信息、拍摄时间和定位。照片仅在本机处理。">
+    <meta property="og:url" content="https://zhuzhenfang.com/photo-cleaner/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Zhenfang Zhu｜朱振方">
+    <meta property="og:locale" content="zh_CN">
+    <meta property="og:locale:alternate" content="en_US">
+    <meta property="og:image" content="https://zhuzhenfang.com/static/assets/img/photo-1200.webp">
+    <meta property="og:image:alt" content="朱振方 Zhenfang Zhu">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="照片隐私清理 | 朱振方">
+    <meta name="twitter:description" content="在本地清除照片中的拍摄信息，原图保持不变。">
+    <meta name="twitter:image" content="https://zhuzhenfang.com/static/assets/img/photo-1200.webp">
+    <meta name="twitter:image:alt" content="朱振方 Zhenfang Zhu">
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+    <link rel="icon" type="image/x-icon" href="../static/assets/favicon.ico?v=2026071601">
+    <link rel="apple-touch-icon" sizes="180x180" href="../static/assets/apple-touch-icon.png?v=2026071601">
+    <script>(()=>{let l;try{l=localStorage.getItem('site-language')}catch(e){}if(l!=='en'&&l!=='zh')l=navigator.language.toLowerCase().startsWith('zh')?'zh':'en';document.documentElement.dataset.language=l;document.documentElement.lang=l==='zh'?'zh-CN':'en'})();</script>
+    <link rel="stylesheet" href="../static/css/home.css?v=2026121202">
+    <link rel="stylesheet" href="../static/css/site-language.css?v=2026102606">
+    <link rel="stylesheet" href="../static/css/site-chrome.css?v=2026102606">
+    <link rel="stylesheet" href="../static/css/photo-cleaner.css?v=2026121206">
+    <script defer src="../static/js/site-language.js?v=2026102606"></script>
+    <script defer src="../static/js/photo-codec.js?v=2026121204"></script>
+    <script defer src="../static/js/photo-metadata.js?v=2026121204"></script>
+    <script defer src="../static/js/photo-cleaner.js?v=2026121205"></script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "@id": "https://zhuzhenfang.com/photo-cleaner/#application",
+      "name": "照片隐私清理",
+      "alternateName": "Photo Metadata Remover",
+      "url": "https://zhuzhenfang.com/photo-cleaner/",
+      "description": "在本地移除照片中的拍摄位置、时间和设备信息。",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Any",
+      "isAccessibleForFree": true,
+      "inLanguage": ["zh-CN", "en"],
+      "author": {"@type": "Person", "@id": "https://zhuzhenfang.com/#person", "name": "朱振方", "alternateName": "Zhenfang Zhu"},
+      "isPartOf": {"@id": "https://zhuzhenfang.com/#website"}
+    }
+    </script>
+</head>
+<body data-title-zh="照片隐私清理 | 朱振方" data-title-en="Photo Metadata Remover | Zhenfang Zhu">
+    <header class="site-chrome">
+        <a class="site-return" href="../index.html#tools" data-home-return="tools"><span data-lang="zh">← 返回实用工具</span><span data-lang="en">← Back to tools</span></a>
+    </header>
+    <main>
+        <p class="local">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+            <span data-lang="zh">本机处理，不上传，不改原图</span><span data-lang="en">On your device. No uploads. Original untouched.</span>
+        </p>
+        <h1><span data-lang="zh">这张照片会出卖你吗？</span><span data-lang="en">Could this photo give you away?</span></h1>
+        <p class="intro">
+            <span data-lang="zh">一张自拍，就可能把你家的坐标交给陌生人。发图前，先擦掉定位、时间和设备编号。</span>
+            <span data-lang="en">A selfie could give a stranger the GPS coordinates of your home. Strip out locations, timestamps and serial numbers before you share.</span>
+        </p>
+
+        <noscript>请启用 JavaScript 以在本机处理照片。 Please enable JavaScript to process photos locally.</noscript>
+        <div id="workspace">
+            <input type="file" id="photo" hidden aria-labelledby="choose-text" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.avif,.heic,.heif">
+            <button id="choose" type="button" aria-labelledby="choose-text" aria-describedby="gesture formats" disabled>
+                <svg class="prints" aria-hidden="true" width="116" height="88" viewBox="0 0 116 88">
+                    <g transform="rotate(-13 50 42)">
+                        <rect x="10" y="9" width="76" height="60" rx="5" fill="#faf9f3" stroke="#b7bcb2"/>
+                        <path fill="#e5d4b5" d="M16 15h64v44H16z"/>
+                        <path fill="#c19a74" d="M16 42q17-23 39-6l25 10v13H16z"/>
+                    </g>
+                    <g transform="rotate(8 65 48)">
+                        <rect x="27" y="17" width="78" height="61" rx="5" fill="#fffef9" stroke="#a3b2a9"/>
+                        <path fill="#d5e5e9" d="M33 23h66v45H33z"/>
+                        <circle cx="79" cy="34" r="6" fill="#fff9d8"/>
+                        <path fill="#8eafa0" d="M33 52 53 33l16 15 8-5 22 12v13H33z"/>
+                        <path fill="#376b60" d="M33 58q11-10 23-6t22-1l13-5 8 1v21H33z"/>
+                        <path fill="#224e48" d="M33 56q23 0 36 6t30-5v11H33z"/>
+                    </g>
+                </svg>
+                <span class="primary" id="choose-text"><span data-lang="zh">扫描我的照片</span><span data-lang="en">Scan my photo</span></span>
+                <span id="gesture"><span data-lang="zh">也可以直接拖入或粘贴原图</span><span data-lang="en">Or drop or paste the original here</span></span>
+                <span id="formats">JPEG · PNG · WebP · AVIF · HEIC</span>
+            </button>
+            <section id="terminal" aria-labelledby="stage-title" hidden>
+                <div class="console-bar">
+                    <span class="mode" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m10 0h7"/></svg>
+                        <span id="mode-code"></span>
+                    </span>
+                    <button type="button" id="sound" aria-pressed="true">
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+                            <path d="M3 9h4l5-5v16l-5-5H3Z"/>
+                            <path class="muted" d="m16 10 5 5m0-5-5 5"/>
+                            <path class="audible" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+                        </svg>
+                        <span data-lang="zh">音效</span><span data-lang="en">Sound</span>
+                        <span id="sound-state" aria-hidden="true">ON</span>
+                    </button>
+                </div>
+                <div class="readout">
+                    <div class="visual">
+                        <div class="scanner">
+                            <canvas id="scan-photo" width="1" height="1" aria-hidden="true"></canvas>
+                            <div class="phosphor"></div>
+                            <div class="beam"></div>
+                            <div class="reticle"></div>
+                            <img id="preview" alt="" width="300" height="240" hidden>
+                        </div>
+                        <p id="specs"></p>
+                    </div>
+                    <div class="console">
+                        <h2 id="stage-title" tabindex="-1" aria-live="polite" aria-atomic="true"></h2>
+                        <p id="status-note"></p>
+                        <div id="processing" hidden>
+                            <div class="registers" aria-hidden="true"></div>
+                            <div class="scan-footer">
+                                <span class="ticks" aria-hidden="true"></span>
+                                <button type="button" id="skip-scan"><span data-lang="zh">跳过动画</span><span data-lang="en">Skip animation</span></button>
+                            </div>
+                        </div>
+                        <dl id="fields" hidden></dl>
+                    </div>
+                </div>
+                <div id="review" hidden>
+                    <div id="risks">
+                        <h3><span data-lang="zh">别人可能知道什么？</span><span data-lang="en">What could this give away?</span></h3>
+                        <dl id="risk-list"></dl>
+                    </div>
+                    <div class="actions">
+                        <button type="button" class="primary" id="erase"></button>
+                        <button type="button" id="cancel"><span data-lang="zh">换一张</span><span data-lang="en">Choose another</span></button>
+                    </div>
+                </div>
+                <div id="result" hidden>
+                    <div class="verification">
+                        <span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/></svg>
+                            <span data-lang="zh">副本二次扫描通过</span><span data-lang="en">Clean copy verified</span>
+                        </span>
+                        <span><span data-lang="zh">照片上传量</span><span data-lang="en">Data uploaded</span> <samp>0 B</samp></span>
+                    </div>
+                    <div class="actions">
+                        <a id="download" class="primary" download>
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+                            <span data-lang="zh">下载干净副本</span><span data-lang="en">Download clean copy</span>
+                        </a>
+                        <button type="button" id="clear"><span data-lang="zh">处理下一张</span><span data-lang="en">Next photo</span></button>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <p id="error" role="alert"></p>
+        <div class="notes">
+            <p><span data-lang="zh">就算擦掉了定位，门牌号还在画面里。人脸、车牌、地址和水印要手动打码。</span><span data-lang="en">Removing GPS data won’t hide the house number in the shot. Blur faces, plates, addresses and watermarks before sharing.</span></p>
+            <details>
+                <summary><span data-lang="zh">没露脸，别人也能认出我的小号？</span><span data-lang="en">Could two photos link my accounts even if I hide my face?</span></summary>
+                <div data-lang="zh">
+                    <p>大号发风景，小号晒猫，两张照片里都没有你。有些相机会把机身或镜头的序列号写进原图。如果两张原图里留着同一个编号，别人就可能把这两个账号联系起来。</p>
+                    <p>再想想那张在家拍的头像。哪怕背景只有一面白墙，只要原图保留了定位，别人就可能在地图上看到拍摄地点，猜出你住在哪个小区。</p>
+                    <p><strong>分享时，记得选刚下载的副本。</strong>它不带拍摄地点、时间和设备序列号，也不带原文件名、作者和备注。你的原图保持不变。</p>
+                </div>
+                <div data-lang="en">
+                    <p>You post a landscape on your public account and a cat photo on your anonymous one. Your face is in neither. Some cameras save a camera or lens serial number in the file. If both originals carry the same number, someone could link the accounts.</p>
+                    <p>Think of a profile photo taken at home against a blank wall. If the original still has GPS coordinates, someone could see the spot on a map and work out where you live.</p>
+                    <p><strong>Share the copy you just downloaded.</strong> It leaves out the location, time, device serial numbers, original filename, author and comments. Your original stays untouched.</p>
+                </div>
+            </details>
+            <details>
+                <summary><span data-lang="zh">哪些照片能扫？清理后会变糊吗？</span><span data-lang="en">Which photos can I scan? Will they lose quality?</span></summary>
+                <p data-lang="zh">一次处理一张静态照片，最大 50 MB、5200 万像素，单边不超过 16384 像素。HEIC、HEIF 和 AVIF 需要浏览器支持。JPEG 和 HEIC/HEIF 会重新编码为高质量 JPEG，其他格式导出为 PNG，可保留透明背景。画面方向随原图，颜色、细节和文件大小可能变化。</p>
+                <p data-lang="en">One still photo at a time, up to 50 MB, 52 megapixels and 16,384 pixels per side. HEIC, HEIF and AVIF require browser support. JPEG and HEIC/HEIF are re-encoded as high-quality JPEG. Other formats become PNG to preserve transparency. Orientation is respected. Colors, detail and file size may change.</p>
+            </details>
+        </div>
+    </main>
+</body>
+</html>

@@ -58,14 +58,14 @@ class DiscoveryIdentityTests(unittest.TestCase):
             self.assertEqual(link.attrs['href'], 'https://anthesis.ac.cn/')
         works, = page.elements('section', **{'aria-labelledby': 'works-title'})
         work_links = [element.attrs.get('href') for element in works.walk() if element.tag == 'a']
-        self.assertCountEqual(work_links, ['/founder-dna/', '/shicao/', '/board/'])
+        self.assertCountEqual(work_links, ['/photo-cleaner/', '/founder-dna/', '/shicao/', '/board/'])
         self.assertFalse(page.elements('section', **{'aria-labelledby': 'public-sources-title'}))
         links = [element.attrs.get('href') for element in page.elements('a')]
         self.assertIn(COMPANY_ABOUT, links)
         self.assertIn('https://github.com/zhenfangzhu', links)
 
     def test_tools_credit_the_same_person_as_the_profiles(self):
-        for relative in ['founder-dna/index.html', 'shicao/index.html', 'board/index.html']:
+        for relative in ['photo-cleaner/index.html', 'founder-dna/index.html', 'shicao/index.html', 'board/index.html']:
             with self.subTest(page=relative):
                 applications = [node for node in Page(ROOT / relative).structured_nodes()
                                 if is_type(node, 'WebApplication')]

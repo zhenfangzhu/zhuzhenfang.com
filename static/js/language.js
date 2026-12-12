@@ -3,6 +3,7 @@
 
     const STORAGE_KEY = "site-language";
     const supportedLanguages = new Set(["zh", "en"]);
+    const fileRoot = window.location?.protocol === "file:" ? new URL("../../", document.currentScript.src) : null;
 
     function currentLanguage() {
         const language = document.documentElement.dataset.language;
@@ -74,6 +75,15 @@
         // An explicit /en/ or /zh/ visit sets the language for subsequent pages.
         const routeLanguage = document.querySelector('meta[name="site-language-route"]')?.content;
         applyLanguage(currentLanguage(), supportedLanguages.has(routeLanguage));
+        // A local file preview has no server to resolve directory URLs.
+        if (fileRoot) {
+            document.querySelectorAll('a[data-language-option]').forEach(link => {
+                link.href = new URL(link.dataset.languageOption + "/index.html", fileRoot).href;
+            });
+            document.querySelectorAll('a[href="/photo-cleaner/"]').forEach(link => {
+                link.href = new URL("photo-cleaner/index.html?lang=" + currentLanguage(), fileRoot).href;
+            });
+        }
         document.querySelectorAll(".language-toggle").forEach((button) => {
             const picker = button.closest(".language-picker");
             if (picker) {

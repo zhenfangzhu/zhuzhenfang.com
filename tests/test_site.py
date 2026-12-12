@@ -66,6 +66,16 @@ class SiteContractTests(unittest.TestCase):
         for legacy_id in ("focus", "highlights", "publications", "awards"):
             self.assertNotIn(f'id="{legacy_id}"', index)
 
+    def test_photo_cleaner_is_listed_in_each_tools_section_and_the_sitemap(self):
+        for path in ("index.html", "zh/index.html", "en/index.html"):
+            tools = read(path).split('id="tools"', 1)[1].split("</section>", 1)[0]
+            self.assertEqual(tools.count('href="/photo-cleaner/"'), 1, path)
+            if path != "en/index.html":
+                self.assertIn("照片隐私清理", tools, path)
+            if path != "zh/index.html":
+                self.assertIn("Photo Metadata Remover", tools, path)
+        self.assertIn("<loc>https://zhuzhenfang.com/photo-cleaner/</loc>", read("sitemap.xml"))
+
     def test_public_board_has_durable_shared_storage_contract(self):
         board = read("board/index.html")
         board_js = read("static/js/board.js")
@@ -526,7 +536,7 @@ class SiteContractTests(unittest.TestCase):
 
         self.assertIn('const STORAGE_KEY = "site-language"', language)
         self.assertIn("window.localStorage.setItem(STORAGE_KEY, next)", language)
-        for page in (board, dreams, founder):
+        for page in (board, dreams, founder, read("photo-cleaner/index.html")):
             self.assertIn("site-language.js", page)
             self.assertIn("site-language.css", page)
         self.assertNotIn("bbs-notice", dreams)
@@ -683,7 +693,7 @@ class SiteContractTests(unittest.TestCase):
         index = read("index.html")
         css = read("static/css/home.css")
         self.assertIn(
-            'src="/static/js/visit-stats.js?v=2026103001"',
+            'src="./static/js/visit-stats.js?v=2026103001"',
             index,
         )
         self.assertIn('id="busuanzi_container_site_pv"', index)
@@ -826,7 +836,8 @@ class SiteContractTests(unittest.TestCase):
         for path in ("index.html", "en/index.html", "zh/index.html"):
             page = read(path)
             self.assertIn('class="mobile-profile-visual"', page)
-            self.assertIn('srcset="/static/assets/img/photo-600.webp 600w, /static/assets/img/photo-1200.webp 1200w"', page)
+            prefix = "." if path == "index.html" else ".."
+            self.assertIn(f'srcset="{prefix}/static/assets/img/photo-600.webp 600w, {prefix}/static/assets/img/photo-1200.webp 1200w"', page)
 
         css = read("static/css/home.css")
         self.assertRegex(css, r"\.mobile-profile-visual\s*\{[^}]*aspect-ratio:\s*4 / 3")
