@@ -1,0 +1,218 @@
+body .ahi-page {
+    --accent: #b44932;
+    --text: #4b4b4b;
+    --paper: #f6f4f1;
+    --line-gap: .5rem;
+    --paragraph-gap: 1.25rem;
+    --passage-gap: 2rem;
+    --chapter-gap: 4rem;
+    width: min(100%, 43.75rem);
+    padding-inline: clamp(1rem, 4vw, 1.25rem);
+    font-family: var(--cjk-reading-font);
+    scroll-margin-top: 72px;
+}
+
+@media (prefers-color-scheme: dark) {
+    body .ahi-page {
+        --accent: #ec9985;
+        --text: var(--cjk-text);
+        --paper: var(--surface);
+    }
+}
+
+.ahi-essay .belief-header { margin: clamp(.875rem, 3vw, 2rem) 0 1.25rem; }
+.ahi-essay .belief-title {
+    margin-bottom: .5rem;
+    font: 600 clamp(1.375rem, 5.7vw, 1.75rem)/1.45 var(--cjk-reading-font);
+}
+.essay-source {
+    float: left;
+    margin: 0;
+    font-size: .9rem;
+    color: var(--nav);
+    line-height: 44px;
+}
+.essay-source a { text-decoration: none; }
+.essay-source a:is(:hover, :focus-visible) { color: var(--accent); }
+.contents summary {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .65rem;
+    width: fit-content;
+    min-height: 44px;
+    margin-left: auto;
+    font-size: .9rem;
+    color: var(--nav);
+    cursor: pointer;
+}
+.contents summary::-webkit-details-marker { display: none; }
+.contents summary::after {
+    content: "";
+    width: .48em;
+    height: .48em;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-.12em) rotate(45deg);
+}
+.contents[open] summary::after { transform: translateY(.12em) rotate(225deg); }
+.contents nav { padding-block: 1rem 2rem; }
+.contents a {
+    display: grid;
+    grid-template-columns: 2em auto;
+    align-content: center;
+    min-height: 44px;
+    padding-block: .5rem;
+    font-size: 1rem;
+    text-decoration: none;
+}
+.contents :is(summary, a):is(:hover, :focus-visible) { color: var(--accent); }
+.chapter-number { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+.ahi-essay .belief-body {
+    color: var(--text);
+    font-size: 1rem;
+    line-height: 1.95;
+    letter-spacing: .025em;
+    text-wrap: pretty;
+    line-break: strict;
+}
+.belief-body p { margin-bottom: var(--paragraph-gap); }
+.ahi-essay strong { font-weight: 650; color: var(--ink); }
+.phrase { display: inline-block; max-width: 100%; text-wrap: balance; }
+.line { display: block; }
+
+.ahi-essay section { margin-top: var(--chapter-gap); }
+.ahi-essay h2 {
+    margin: 0 0 1.625rem;
+    color: var(--ink);
+    font: 650 1.3125rem/1.65 var(--cjk-reading-font);
+    letter-spacing: .025rem;
+    text-wrap: wrap;
+    scroll-margin-top: 6.5rem;
+}
+h2 .chapter-number {
+    display: block;
+    width: 2.25rem;
+    margin-bottom: .5rem;
+    padding-top: .625rem;
+    border-top: 2px solid;
+    font: 400 .8125rem/1.4 var(--ui-font);
+    letter-spacing: .125rem;
+}
+
+.lifetimes > span { display: block; }
+.lifetimes > span + span { margin-top: var(--line-gap); }
+.age { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.questions, .inventions, .rankings {
+    display: grid;
+    gap: var(--line-gap);
+    margin-block: var(--paragraph-gap);
+}
+:is(.questions, .inventions, .rankings) p { margin: 0; }
+/* Keep the original line breaks between items, including wrapped ones. */
+.series br + span {
+    display: inline-block;
+    vertical-align: top;
+    width: 100%;
+    margin-top: var(--line-gap);
+}
+.doubts, .cycle { line-height: 2.2; }
+.ahi-essay .doubts { color: var(--nav); }
+
+.ahi-essay :is(.forecast, .question, .statement, .definition, .turn, blockquote) {
+    margin: var(--passage-gap) 0;
+    font-size: 1.125rem;
+    line-height: 1.85;
+}
+.ahi-essay .forecast { font-size: 1.25rem; }
+.ahi-essay :is(.turn, .ending) {
+    font-size: 1.375rem;
+    line-height: 1.65;
+}
+.ahi-essay :is(.turn, .ending) strong, .key, .forecast .phrase,
+.definition span:first-child { color: var(--accent); }
+.ahi-essay .accent { color: var(--accent); font-weight: 650; }
+.question .phrase + .phrase, .statement strong > .phrase:last-child, .key {
+    display: block;
+    margin-top: var(--line-gap);
+}
+.definition span { display: inline-block; }
+.ahi-essay .comparison {
+    margin-block: var(--passage-gap);
+    padding: 1.5rem 1.125rem;
+    border-top: 2px solid var(--accent);
+    background: var(--paper);
+}
+.comparison .term { display: inline-block; width: 2.25em; font-weight: 650; }
+.comparison br + .term { margin-top: 1.25rem; color: var(--accent); }
+@media (max-width: 26rem) {
+    .comparison .phrase { display: block; padding-left: 2.25em; }
+    .comparison br { display: none; }
+}
+.ahi-essay :is(.reflection, .prediction, .cycle) { margin-block: var(--passage-gap); }
+.prediction .line, .revolutions strong { margin-bottom: var(--line-gap); }
+.reflection strong {
+    display: block;
+    margin-top: .75rem;
+    font-size: 1.125rem;
+    line-height: 1.85;
+}
+
+/* The emphasis falls on the answer, without interrupting the reading column. */
+.ahi-essay blockquote p { margin: 0; }
+.ahi-essay blockquote span {
+    display: block;
+    margin-top: var(--line-gap);
+    color: var(--accent);
+}
+.ahi-essay .share {
+    margin: 3rem 0;
+    padding: 2rem .375rem;
+    background: #b22d1f;
+    color: #fff;
+    text-align: center;
+    font: 1.5625rem/1.55 var(--essay-serif);
+    letter-spacing: -.5px;
+}
+.share p { margin: 0; }
+.share strong { color: inherit; }
+.share p + p { font-size: 1.9375rem; }
+
+.ahi-essay .dimension, .revolutions li { margin-block: 1.75rem; }
+.dimension strong, .revolutions strong { font-size: 1.125rem; }
+.revolutions { list-style: none; margin: var(--passage-gap) 0; padding: 0; }
+.revolutions strong { display: block; }
+.ahi-essay .pause { margin-top: 3rem; }
+.ahi-essay .ending { margin-block: var(--passage-gap); }
+
+/* A direct link to a later chapter should land there immediately. */
+html { scroll-behavior: auto; }
+@media screen and (prefers-reduced-motion: no-preference) {
+    .contents summary::after { transition: transform .2s ease; }
+    @supports (animation-timeline: scroll()) {
+        @keyframes reading-progress {
+            from { scale: 0 1; }
+            to { scale: 1 1; }
+        }
+        .ahi-page::before {
+            content: "";
+            position: fixed;
+            inset: 0 0 auto;
+            z-index: 41;
+            pointer-events: none;
+            height: 2px;
+            background: var(--accent);
+            transform-origin: left;
+            animation: reading-progress linear both;
+            animation-timeline: scroll(root);
+        }
+    }
+}
+@media print {
+    .contents, .note-next { display: none; }
+    .essay-source { float: none; }
+    .ahi-essay h2 { break-after: avoid; }
+    .ahi-essay blockquote, .ahi-essay .share { break-inside: avoid; }
+    .ahi-essay .share { background: transparent; color: inherit; }
+}
