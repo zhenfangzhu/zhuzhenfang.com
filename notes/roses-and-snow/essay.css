@@ -1,0 +1,49 @@
+.roses-essay {
+    font-family: var(--cjk-reading-font);
+}
+.roses-essay .belief-header {
+    margin: clamp(1.5rem, 5vw, 4rem) 0 2rem;
+}
+.roses-essay .belief-title {
+    font: 600 clamp(1.3125rem, 6.15vw, 2rem)/1.45 var(--cjk-reading-font);
+    letter-spacing: normal;
+    text-wrap: balance;
+}
+.roses-essay .dateline {
+    margin: 1rem 0 0;
+    color: var(--secondary);
+    font-size: .9375rem;
+}
+.roses-essay .belief-body {
+    font-size: 1rem;
+    line-break: strict;
+    text-wrap: pretty;
+}
+.roses-essay hr {
+    margin: 1.75rem 0;
+    border: 0;
+    border-top: 1px solid var(--divider);
+}
+.roses-essay strong { font-weight: 600; }
+.roses-essay h2 {
+    margin: 2.5rem 0 1rem;
+    font: 600 1.375rem/1.5 var(--cjk-reading-font);
+}
+.douyin-screenshots {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    margin: 2rem 0;
+}
+.douyin-screenshots a { cursor: zoom-in; }
+.douyin-screenshots img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+@media (max-width: 34rem) {
+    .douyin-screenshots {
+        grid-template-columns: minmax(0, 22rem);
+        justify-content: center;
+    }
+}

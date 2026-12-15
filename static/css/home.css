@@ -414,6 +414,7 @@ html[data-language="zh"] .bio-view-panel [data-lang="zh"] {
     margin-top: 2.75rem;
 }
 
+#notes,
 #tools {
     scroll-margin-top: 88px;
 }
