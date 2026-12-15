@@ -55,7 +55,7 @@ class DiscoveryIdentityTests(unittest.TestCase):
         self.assertIn('leave the decision to them', english_question.text())
         for paragraph in (chinese_research, english_research):
             link, = [element for element in paragraph.walk() if element.tag == 'a']
-            self.assertEqual(link.attrs['href'], 'https://anthesis.ac.cn/')
+            self.assertEqual(link.attrs['href'], 'https://anthesis.ac.cn/en/' if paragraph is english_research else 'https://anthesis.ac.cn/')
         works, = page.elements('section', **{'aria-labelledby': 'works-title'})
         work_links = [element.attrs.get('href') for element in works.walk() if element.tag == 'a']
         self.assertCountEqual(work_links, ['/photo-cleaner/', '/founder-dna/', '/shicao/', '/board/'])

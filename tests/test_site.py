@@ -214,7 +214,7 @@ class SiteContractTests(unittest.TestCase):
         self.assertNotIn("Xavier", read("index.html") + about)
         self.assertIn("Redding AI", read("index.html"))
         self.assertIn("联合创始人", read("index.html"))
-        self.assertIn('<p class="profile-role" data-lang="zh">Redding AI 联创 | AI Agent研究者</p>', about)
+        self.assertIn('<p class="profile-role" data-lang="zh">Redding AI 联合创始人｜AI Agent 研究者</p>', about)
         self.assertIn('<p class="profile-role" data-lang="en">Redding AI Co-founder | AI Agent Researcher</p>', about)
         self.assertRegex(about, r'"jobTitle": \["Co-founder of Redding AI", "AI Agent researcher"\]')
 
@@ -542,6 +542,20 @@ class SiteContractTests(unittest.TestCase):
         self.assertNotIn("bbs-notice", dreams)
         self.assertIn("Founder Profiles", read("static/js/founder-i18n.js"))
 
+    def test_bilingual_pages_follow_the_browser_when_no_preference_exists(self):
+        for path in ROOT.rglob("index.html"):
+            page = path.read_text(encoding="utf-8")
+            if 'site-language.js' in page:
+                self.assertIn('data-language-default="browser"', page, path)
+                self.assertIn('navigator.language', page.split("</head>")[0], path)
+
+    def test_root_research_link_matches_the_localized_homepages(self):
+        home = read("index.html")
+        for language, suffix in (("en", "en/"), ("zh", "")):
+            href = f'href="https://anthesis.ac.cn/{suffix}"'
+            self.assertIn(href, read(f"{language}/index.html"))
+            self.assertRegex(home, rf'data-lang="{language}">\s*<a class="index-row" {re.escape(href)}')
+
     def test_dream_filters_use_text_state_without_active_underline(self):
         dreams = read("dreams/index.html")
         css = read("static/css/dream-forum.css")
@@ -589,6 +603,7 @@ class SiteContractTests(unittest.TestCase):
             "dreams/2025-05-04/index.html",
             "dreams/2025-06-12/index.html",
             "notes/index.html",
+            "notes/2b-local-model/index.html",
             "notes/make-it-exist/index.html",
             "notes/things-i-believe/index.html",
             "founder-dna/index.html",
@@ -680,20 +695,52 @@ class SiteContractTests(unittest.TestCase):
     def test_belief_collection_links_to_independent_articles(self):
         collection = read("notes/things-i-believe/index.html")
         organization = read("notes/organization-beyond-products/index.html")
-        for slug in ("shipping-is-thinking", "organization-beyond-products"):
+        for slug in ("shipping-is-thinking", "organization-beyond-products", "2b-local-model"):
             self.assertIn(f'href="/notes/{slug}/"', collection)
             self.assertIn(f"<loc>https://zhuzhenfang.com/notes/{slug}/</loc>", read("sitemap.xml"))
         self.assertIn('"@type": "CollectionPage"', collection)
         self.assertNotIn("我曾经以为，想清楚以后再开始", collection)
         self.assertNotIn("Shipping fast beats the best strategy.", organization)
-        self.assertIn("组织复利如果。如果创业十年", organization)
+        self.assertIn("组织复利。如果创业十年", organization)
         self.assertIn('href="/notes/things-i-believe/"', organization)
+
+    def test_belief_column_name_and_homepage_copy_are_consistent(self):
+        for path in ("index.html", "zh/index.html"):
+            home = read(path)
+            self.assertIn("它拥有记忆，理解人的价值观，并随着人的能力成长而成长。", home)
+            self.assertIn("修改那些根本没人要求他们做的小游戏和工具", home)
+            self.assertIn("我相信的事", home)
+        for path in ("index.html", "en/index.html"):
+            self.assertIn("Things I Believe", read(path))
+            self.assertIn("About this site", read(path))
+        for path in (ROOT / "notes").rglob("index.html"):
+            page = path.read_text(encoding="utf-8")
+            self.assertNotIn("我所相信的事", page, path)
+            self.assertNotIn("Things I believe", page, path)
+
+    def test_local_model_article_has_sharing_metadata_and_dark_colors(self):
+        page = read("notes/2b-local-model/index.html")
+        for tag in ('name="description"', 'property="og:image"', 'name="twitter:image"'):
+            self.assertRegex(page, rf'<meta {tag} content="[^"]+">')
+        self.assertIn('"@type": "BlogPosting"', page)
+        css = read("notes/2b-local-model/essay.css")
+        self.assertNotIn("color-scheme: light;", css)
+        self.assertIn("@media (prefers-color-scheme: dark)", css)
+
+    def test_visit_stats_skip_the_notes_redirect_and_the_local_photo_cleaner(self):
+        excluded = {"notes/index.html", "photo-cleaner/index.html"}
+        for path in ROOT.rglob("index.html"):
+            page = path.read_text(encoding="utf-8")
+            relative = path.relative_to(ROOT).as_posix()
+            self.assertEqual(page.count('/static/js/visit-stats.js'), 0 if relative in excluded else 1, path)
+            is_home = relative in ("index.html", "en/index.html", "zh/index.html")
+            self.assertEqual('id="busuanzi_container_site_pv"' in page, is_home, path)
 
     def test_homepage_has_busuanzi_site_stats(self):
         index = read("index.html")
         css = read("static/css/home.css")
         self.assertIn(
-            'src="./static/js/visit-stats.js?v=2026103001"',
+            'src="./static/js/visit-stats.js?v=2026121201"',
             index,
         )
         self.assertIn('id="busuanzi_container_site_pv"', index)
@@ -715,7 +762,7 @@ class SiteContractTests(unittest.TestCase):
         ):
             page = read(path)
             self.assertIn(
-                'src="/static/js/visit-stats.js?v=2026102901"',
+                'src="/static/js/visit-stats.js?v=2026121201"',
                 page,
             )
             self.assertNotIn('id="busuanzi_container_site_pv"', page)
@@ -809,7 +856,7 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn('data-bio-view="default"', index)
         self.assertIn('data-bio-view="long"', index)
         self.assertIn('id="bio-long" role="tabpanel"', index)
-        self.assertIn('<span data-lang="en">About here</span>', index)
+        self.assertIn('<span data-lang="en">About this site</span>', index)
         self.assertIn("<strong>智能的终极价值，不是让机器成为更强大的机器，而是让人成为更有可能的人。</strong>", default_panel.group(0))
         self.assertIn("<strong>The ultimate value of intelligence is not to make machines more powerful, but to expand the possibilities of who we can become.</strong>", default_panel.group(0))
         self.assertIn("What truly matters is whether an experience changes who you become afterward.", long_panel.group(0))

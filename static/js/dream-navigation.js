@@ -28,6 +28,14 @@
         window.addEventListener("hashchange", applyFilter);
     }
 
+    // Only dream pages opt in to cross-document transitions.
+    window.addEventListener("pageswap", (event) => {
+        const destination = event.activation?.entry?.url;
+        if (event.viewTransition && destination && !new URL(destination).pathname.startsWith("/dreams/")) {
+            event.viewTransition.skipTransition();
+        }
+    });
+
     // Back/forward cache restores the outgoing DOM, including its faded state.
     window.addEventListener("pageshow", () => {
         document.documentElement.classList.remove("dream-is-leaving");

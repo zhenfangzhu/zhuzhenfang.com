@@ -190,6 +190,7 @@ function setup(options = {}) {
     const timers = new Map();
     let nextTimer = 0;
     const window = new MemoryElement("window", document);
+    if (options.locks) window.navigator = { locks: options.locks };
     window.scrollTo = () => {};
     window.print = () => {};
     const originalOptionText = new WeakMap();
@@ -244,6 +245,191 @@ function setup(options = {}) {
 }
 
 function storageError(name) { const error = new Error(name); error.name = name; return error; }
+
+function demoApp(options = {}) {
+    const stored = JSON.parse(initialFixture);
+    stored.activeMode = "demo";
+    return setup({ storedValue: JSON.stringify(stored), ...options });
+}
+
+function editSelf(app) {
+    app.click('[data-nav="tasks"]');
+    app.click('[data-eval="A-A"]');
+    app.change('[data-answer="explore-1"][value="1"]', "1");
+    app.click('[data-step="9"]');
+}
+
+function profileScores(app) {
+    app.click('[data-nav="profile"]');
+    return app.get("#main-content").querySelectorAll(".score").map(el => el.textContent);
+}
+
+test("answer progress updates immediately and counts each question once", () => {
+    const app = setup();
+    app.click('[data-nav="tasks"]');
+    app.click('[data-eval="A-A"]');
+    const count = app.get("#answered-count");
+    assert.equal(count.textContent, "0/32");
+    app.change('[data-answer="explore-1"][value="1"]', "1");
+    app.change('[data-answer="explore-1"][value="3"]', "3");
+    assert.equal(count.textContent, "1/32");
+    for (const id of [2, 3, 4]) app.change(`[data-answer="explore-${id}"][value="4"]`, "4");
+    assert.equal(count.textContent, "4/32");
+    assert.ok(app.get('[data-step="0"]').classList.contains("answered"));
+});
+
+test("a stale tab cannot overwrite a newer team, even before its storage event", async () => {
+    const first = setup();
+    const second = setup();
+    editSelf(first);
+    second.storage.value = first.storage.value;
+    second.click('[data-nav="tasks"]');
+    second.click('[data-eval="B-B"]');
+    second.change('[data-answer="explore-1"][value="5"]', "5");
+    assert.equal(second.state(), "error");
+    assert.match(second.get("#save-warning-text").textContent, /标签页/);
+    assert.equal(second.get("#export-stored").textContent, "导出最新版本");
+    assert.equal(second.leave().defaultPrevented, true);
+    assert.equal(second.storage.attempts.length, 0);
+    assert.equal((await second.export()).formal.evaluations.find(e => e.id === "B-B").answers["explore-1"], 5);
+    second.click('[data-action="export-stored"]');
+    assert.equal(await second.document.downloads.at(-1).blob.text(), first.storage.value);
+    assert.equal(second.storage.value, first.storage.value);
+});
+
+test("a storage notification pauses pending autosave and keeps the draft available", async () => {
+    const app = setup();
+    app.click('[data-nav="settings"]');
+    app.input('[data-project="type"]', "Still typing");
+    app.storage.value = JSON.stringify({ ...JSON.parse(initialFixture), activeMode: "demo" });
+    app.window.emit("storage", { key: storageKey });
+    app.tick();
+    assert.equal(app.state(), "error");
+    assert.equal((await app.export()).formal.project.type, "Still typing");
+    assert.equal(app.storage.attempts.length, 0);
+});
+
+test("queued saves check the version inside the lock and use only the latest local changes", async () => {
+    const queued = [];
+    const locks = { request(key, save) {
+        assert.equal(key, storageKey);
+        return new Promise(resolve => queued.push(() => resolve(save())));
+    } };
+    const app = setup({ locks });
+    app.click('[data-nav="settings"]');
+    app.input('[data-project="type"]', "First edit");
+    app.tick();
+    app.input('[data-project="type"]', "Latest edit");
+    app.tick();
+    assert.equal(app.state(), "unsaved");
+    queued.shift()();
+    queued.shift()();
+    assert.equal(app.storage.attempts.length, 1);
+    assert.equal(JSON.parse(app.storage.value).formal.project.type, "Latest edit");
+    app.input('[data-project="type"]', "Pending");
+    app.tick();
+    app.storage.value = initialFixture;
+    queued.shift()();
+    assert.equal(app.storage.value, initialFixture);
+    assert.equal(app.state(), "error");
+});
+
+test("canceling a resubmission keeps the scored entry and nested evidence intact across reload", async () => {
+    const app = demoApp();
+    const scores = profileScores(app);
+    const original = JSON.parse(app.storage.value).demo.evaluations[0];
+    editSelf(app);
+    app.input('[data-event-field="result"]', "Unconfirmed change");
+    app.tick();
+    app.click('[data-action="submit-eval"]');
+    assert.equal(app.confirmations.length, 1);
+    assert.deepEqual(profileScores(app), scores);
+    const { draft, ...submitted } = JSON.parse(app.storage.value).demo.evaluations[0];
+    assert.deepEqual(submitted, original);
+    assert.equal(draft.events[0].result, "Unconfirmed change");
+    const reload = setup({ storedValue: app.storage.value, confirmResult: true });
+    assert.deepEqual(profileScores(reload), scores);
+    reload.click('[data-nav="tasks"]');
+    reload.click('[data-eval="A-A"]');
+    reload.click('[data-action="discard-draft"]');
+    assert.deepEqual(JSON.parse(reload.storage.value).demo.evaluations[0], original);
+});
+
+test("confirmed resubmission replaces the previous evaluation and clears its draft", () => {
+    const app = demoApp({ confirmResult: true });
+    const scores = profileScores(app);
+    editSelf(app);
+    app.click('[data-action="submit-eval"]');
+    const entry = JSON.parse(app.storage.value).demo.evaluations[0];
+    assert.equal(entry.status, "completed");
+    assert.equal(entry.answers["explore-1"], 1);
+    assert.equal(entry.draft, undefined);
+    assert.notDeepEqual(profileScores(app), scores);
+});
+
+test("unsubmitted assessments do not affect a reviewer's scoring adjustment", () => {
+    const data = JSON.parse(initialFixture);
+    data.activeMode = "demo";
+    const pending = data.demo.evaluations.find(e => e.id === "A-B");
+    pending.status = "in_progress";
+    const getScores = () => profileScores(setup({ storedValue: JSON.stringify(data) }));
+    const scores = getScores();
+    Object.keys(pending.answers).forEach(id => { pending.answers[id] = 1; });
+    assert.deepEqual(getScores(), scores);
+});
+
+test("empty teams have no inferred strengths, role fit, or experiments in reports", async () => {
+    const app = setup();
+    app.click('[data-nav="calibration"]');
+    assert.equal(app.get("[data-cal-experiment]").value, "");
+    assert.doesNotMatch(app.get("#main-content").textContent, /当前前三/);
+    app.click('[data-nav="report"]');
+    app.click('[data-action="export-md"]');
+    const markdown = await app.document.downloads.at(-1).blob.text();
+    for (const output of [app.get("#main-content").textContent, markdown]) {
+        assert.match(output, /画像将在评价完成后生成/);
+        assert.doesNotMatch(output, /非自然区域|30 天验证任务|Role Fit|Signature Strengths/);
+    }
+});
+
+test("the report and Markdown include meeting choices without changing scores", async () => {
+    const app = demoApp();
+    const scores = profileScores(app);
+    app.click('[data-nav="calibration"]');
+    for (const id of ["operate", "system", "resilience"]) {
+        const input = app.get(`[data-cal-founder="A"] [data-cal-top][value="${id}"]`);
+        input.checked = true;
+        input.emit("change");
+    }
+    app.change('[data-cal-founder="A"] [data-cal-verify]', "growth");
+    app.click('[data-nav="report"]');
+    app.click('[data-action="export-md"]');
+    const markdown = await app.document.downloads.at(-1).blob.text();
+    for (const output of [app.get("#main-content").textContent, markdown]) {
+        assert.match(output, /会议确认的前三禀赋\s*运营与秩序 · 系统化与复制 · 韧性与长期主义/);
+        assert.match(output, /需要继续验证的能力\s*影响与增长/);
+    }
+    assert.deepEqual(profileScores(app), scores);
+});
+
+test("names, project labels and notes stay outside interface translation rules", () => {
+    const data = JSON.parse(initialFixture);
+    data.formal = data.demo;
+    data.formal.founders[0].name = "张和平";
+    data.formal.founders[1].name = "李以安";
+    data.formal.project.type = "合作和探索";
+    data.formal.calibration.consensus = "以团队行动为主。";
+    const app = setup({ storedValue: JSON.stringify(data), language: "en" });
+    for (const page of ["dashboard", "tasks", "profile", "team", "calibration", "report"]) {
+        app.click(`[data-nav="${page}"]`);
+        const protectedText = app.get("#main-content").querySelectorAll("[data-no-translate]").map(el => el.textContent);
+        assert.ok(protectedText.includes("张和平") && protectedText.includes("李以安"), page);
+        if (page === "report") {
+            assert.ok(protectedText.includes(data.formal.project.type));
+            assert.ok(protectedText.includes(data.formal.calibration.consensus));
+        }
+    }
+});
 
 test("welcome uses a native modal, keeps setup open on Escape, and focuses the project field", () => {
     const app = setup({ storedValue: null });

@@ -44,6 +44,7 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 .save-warning{margin:0 0 20px;padding:14px 16px;border:1px solid var(--red);border-radius:4px;background:var(--paper)}.save-warning[hidden],#exportStoredJournal[hidden]{display:none!important}.save-warning p{margin:0 0 10px;color:var(--ink);font:13px/1.7 var(--sans)}.save-warning .actions{margin:0;gap:8px;justify-content:flex-start}.save-warning button{background:var(--card);color:var(--ink);border:1px solid var(--line)}.focus-top .save-warning{margin:0 0 8px;padding:10px 12px}.focus-top .save-warning .actions{gap:4px}.focus-top .save-warning button{padding:8px;font-size:12px}
+.focus-reading #main:has(.save-warning:not([hidden])){overflow-y:auto;grid-template-rows:auto minmax(160px,1fr) auto}
 </style><link rel="stylesheet" href="/shicao/focus.css?v=dca4dc501b4a">    <meta property="og:site_name" content="Zhenfang Zhu｜朱振方">
     <meta property="og:locale" content="zh_CN">
     <meta property="og:image" content="https://zhuzhenfang.com/static/assets/img/photo-1200.jpg">
@@ -70,7 +71,9 @@ const tris=['乾','兑','离','震','巽','坎','艮','坤'],patterns=['111','11
 const matrix=[[1,43,14,34,9,5,26,11],[10,58,38,54,61,60,41,19],[13,49,30,55,37,63,22,36],[25,17,21,51,42,3,27,24],[44,28,50,32,57,48,18,46],[6,47,64,40,59,29,4,7],[33,31,56,62,53,39,52,15],[12,45,35,16,20,8,23,2]];
 function fresh(){return {date:new Date().toISOString(),mode:'virtual',auto:true,firstStalk:null,virtual:null,step:0,records:[],left:null,right:null,question:'',purpose:'',questionLocked:false,notes:''}}
 let state=fresh(),undo=[],archive=[],storageOK=true,automaticBatch=false;
-let readBlocked=false,blockedRaw=null,storageReason='',lastSavedJSON=null,pristineJSON,initialJournalPresent=false;
+let readBlocked=false,blockedRaw=null,storageReason='',lastSavedJSON=null,pristineJSON;
+// Keep the exact stored bytes for comparisons. Restoring older journals normalizes missing fields.
+let lastStoredRaw=null,savePending=false;
 const saveWarning=$('#saveWarning');
 function validJournalState(s){
 if(!s||typeof s!=='object'||Array.isArray(s)||!Array.isArray(s.records)||s.records.length>18||!Number.isInteger(s.step)||s.step<0||s.step>6||typeof s.date!=='string'||!Number.isFinite(Date.parse(s.date)))return false;
@@ -92,39 +95,112 @@ return data;
 function normalizeJournalState(previous){const s={...fresh(),...previous};if(!previous.mode)s.mode=s.step===0?'virtual':'physical';if(previous.questionLocked===undefined)s.questionLocked=s.step>0||s.records.length>0;return s}
 function restoreJournal(data){state=normalizeJournalState(data.state);undo=(data.undo||[]).map(normalizeJournalState);archive=(data.archive||[]).map(normalizeJournalState)}
 function journalJSON(){return JSON.stringify({state,undo,archive})}
-try{const raw=localStorage.getItem(KEY);if(raw!==null){blockedRaw=raw;restoreJournal(parseJournal(raw));blockedRaw=null;initialJournalPresent=true}}catch(e){readBlocked=true;storageOK=false;storageReason=blockedRaw===null?'read':'invalid'}
-pristineJSON=journalJSON();if(initialJournalPresent)lastSavedJSON=pristineJSON;
+try{lastStoredRaw=localStorage.getItem(KEY);if(lastStoredRaw!==null)restoreJournal(parseJournal(lastStoredRaw))}
+catch(e){readBlocked=true;blockedRaw=lastStoredRaw;storageOK=false;storageReason=blockedRaw===null?'read':'invalid'}
+pristineJSON=journalJSON();if(!readBlocked&&lastStoredRaw!==null)lastSavedJSON=pristineJSON;
 const copy=x=>JSON.parse(JSON.stringify(x));const escapeHTML=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function updateStorageStatus(){
-const messages={read:'未能读取原有卦录，已暂停自动保存。当前输入仍在此页面，请重试读取或导出当前备份。',invalid:'原有卦录无法解析，已暂停自动保存，原始数据仍保留。请导出原有数据与当前备份后再恢复。',existing:'已重新读到原有卦录。为保留当前页面的输入，仍暂停自动保存。请分别导出当前备份和原有数据，再刷新页面载入旧录。',write:'此处暂不能自动留存，当前内容仍在此页面。请重试保存或导出当前备份后再关闭。'};
-const failed=readBlocked||!storageOK;saveWarning.hidden=!failed;
-$('#saveWarningText').textContent=failed?messages[storageReason]||messages.write:'';
-$('#retryJournal').textContent=readBlocked?'重试读取':'重试保存';$('#exportStoredJournal').hidden=blockedRaw===null;
-$('#status').textContent=failed?(readBlocked?'原有卦录未载入，自动保存已暂停':'当前内容尚未保存，请导出备份。'):(lastSavedJSON===null?'尚未起筮，可在此记下一问。':'此筮已记，存于当前浏览器');
+    const messages={
+        read:'未能读取原有卦录，已暂停自动保存。当前输入仍在此页面，请重试读取或导出当前备份。',
+        invalid:'原有卦录无法解析，已暂停自动保存，原始数据仍保留。请导出原有数据与当前备份后再恢复。',
+        existing:'已重新读到原有卦录。为保留当前页面的输入，仍暂停自动保存。请分别导出当前备份和原有数据，再刷新页面载入旧录。',
+        write:'此处暂不能自动留存，当前内容仍在此页面。请重试保存或导出当前备份后再关闭。',
+        conflict:'其他标签页已更改卦录。本页已暂停自动保存，草稿仍在。请先导出需要保留的备份，再载入最新卦录。'
+    };
+    const conflict=storageReason==='conflict';
+    const failed=readBlocked||!storageOK;
+    saveWarning.hidden=!failed;
+    $('#saveWarningText').textContent=failed?messages[storageReason]||messages.write:'';
+    $('#retryJournal').textContent=conflict?'载入最新卦录':readBlocked?'重试读取':'重试保存';
+    $('#exportStoredJournal').hidden=blockedRaw===null;
+    $('#exportStoredJournal').textContent=conflict?'导出最新卦录':'导出原有数据';
+    let status=lastSavedJSON===null?'尚未起筮，可在此记下一问。':'此筮已记，存于当前浏览器';
+    if(savePending)status='保存中…';
+    if(failed)status=readBlocked?'原有卦录未载入，自动保存已暂停':'当前内容尚未保存，请导出备份。';
+    if(conflict)status='其他标签页已更新，自动保存已暂停';
+    $('#status').textContent=status;
+}
+function hasJournalEdits(){return journalJSON()!==(lastSavedJSON??pristineJSON)}
+function checkJournalVersion(){
+    const raw=localStorage.getItem(KEY);
+    if(raw===lastStoredRaw&&storageReason!=='conflict')return true;
+    blockedRaw=raw;
+    storageReason='conflict';
+    storageOK=false;
+    updateStorageStatus();
+    return false;
+}
+function withJournalLock(action,onError){
+    try{
+        const locks=window.navigator?.locks;
+        if(locks)return locks.request(KEY,action).catch(onError);
+        return action();
+    }catch(e){return onError()}
+}
+window.addEventListener('storage',event=>{
+    if(readBlocked||(event.key!==KEY&&event.key!==null))return;
+    // Re-read the current version rather than trusting an event queued before our own save.
+    try{checkJournalVersion()}catch(e){storageOK=false;storageReason='read';updateStorageStatus()}
+});
+function storeJournal(json){
+    localStorage.setItem(KEY,json);
+    lastStoredRaw=lastSavedJSON=json;
+    storageOK=true;
+    storageReason='';
 }
 function save(){
-if(automaticBatch)return false;
-if(readBlocked){updateStorageStatus();return false}
-try{const json=journalJSON();localStorage.setItem(KEY,json);lastSavedJSON=json;storageOK=true;storageReason='';updateStorageStatus();return true}catch(e){storageOK=false;storageReason='write';updateStorageStatus();return false}
+    if(automaticBatch||savePending)return false;
+    if(readBlocked||storageReason==='conflict'){updateStorageStatus();return false}
+    savePending=true;
+    updateStorageStatus();
+    // Coalesce edits while another tab holds the lock. Compare and write under the same lock.
+    return withJournalLock(()=>{
+        savePending=false;
+        if(!checkJournalVersion())return false;
+        const json=journalJSON();
+        if(json!==(lastSavedJSON??pristineJSON))storeJournal(json);
+        else{storageOK=true;storageReason=''}
+        updateStorageStatus();
+        return true;
+    },()=>{
+        savePending=false;
+        storageOK=false;
+        storageReason='write';
+        updateStorageStatus();
+        return false;
+    });
 }
 function retryJournal(){
-if(readBlocked){
-try{
-const raw=localStorage.getItem(KEY);blockedRaw=raw;
-if(raw!==null){
-let previous;try{previous=parseJournal(raw)}catch(e){storageReason='invalid';updateStorageStatus();return false}
-if(journalJSON()!==pristineJSON){storageReason='existing';updateStorageStatus();return false}
-restoreJournal(previous);readBlocked=false;blockedRaw=null;storageOK=true;storageReason='';pristineJSON=journalJSON();lastSavedJSON=pristineJSON;render();return true;
-}
-readBlocked=false;blockedRaw=null;
-}catch(e){storageReason='read';updateStorageStatus();return false}
-}
-return save();
+    const conflict=storageReason==='conflict';
+    if(!readBlocked&&!conflict)return save();
+    if(conflict&&hasJournalEdits()&&!window.confirm('载入最新卦录会放弃本页未保存的草稿。如需保留，请先取消并导出当前备份。确定载入吗？'))return false;
+    let previous,raw;
+    try{
+        raw=localStorage.getItem(KEY);
+        blockedRaw=raw;
+        previous=raw===null?null:parseJournal(raw);
+    }catch(e){
+        if(conflict)$('#saveWarningText').textContent='无法载入最新卦录。本页草稿已保留，请导出备份并重试。';
+        else{storageReason=raw===undefined?'read':'invalid';updateStorageStatus()}
+        return false;
+    }
+    if(!conflict&&previous&&hasJournalEdits()){storageReason='existing';updateStorageStatus();return false}
+    readBlocked=false;
+    lastStoredRaw=raw;
+    blockedRaw=null;
+    storageOK=true;
+    storageReason='';
+    if(!conflict&&!previous)return save();
+    restoreJournal(previous||{state:fresh()});
+    pristineJSON=journalJSON();
+    lastSavedJSON=raw===null?null:pristineJSON;
+    render();
+    return true;
 }
 function downloadJournal(name,content){const blob=new Blob([content],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function exportCurrentJournal(){downloadJournal('蓍草问易-当前备份-'+state.date.slice(0,10)+'.json',JSON.stringify({state,undo,archive},null,2))}
 function exportStoredJournal(){if(blockedRaw!==null)downloadJournal('蓍草问易-原有数据.json',blockedRaw)}
-window.addEventListener('beforeunload',event=>{if(journalJSON()!==pristineJSON&&(readBlocked||journalJSON()!==lastSavedJSON)){event.preventDefault();event.returnValue=''}});
+window.addEventListener('beforeunload',event=>{if(hasJournalEdits()){event.preventDefault();event.returnValue=''}});
 function lines(s=state){const a=[];for(let i=0;i+2<s.records.length;i+=3)a.push((49-s.records.slice(i,i+3).reduce((n,r)=>n+r.total,0))/4);return a}
 function remaining(){return 49-state.records.slice(Math.floor(state.records.length/3)*3).reduce((n,r)=>n+r.total,0)}
 function info(vals,changed=false){const bits=vals.map(v=>changed?(v===6?1:v===9?0:v%2):v%2);const low=patterns.indexOf(bits.slice(0,3).join('')),up=patterns.indexOf(bits.slice(3).join(''));const number=matrix[low][up];return {number,name:hexNames[number-1],description:`${tris[up]}上 · ${tris[low]}下`}}
@@ -173,7 +249,9 @@ if(state.step!==6)html=html.replace('<div class="actions">',stepAnnotation()+'<d
 if(state.mode==='virtual'&&state.auto!==false&&state.step>=2&&state.step<=5){
 html=html.replace(/<div class="actions">[\s\S]*?<\/div>/,navigation('依数推演，完成此变 →','finishAutoRound()'));
 }
-const previousFocus=captureReadingFocus();$('#main').innerHTML=html;arrangeReadingSurface();bindSplitGesture();bindResultCard();bindOpeningQuestions();restoreReadingFocus(previousFocus);($('#main').querySelector('.focus-top')||$('#main')).prepend(saveWarning);
+const previousFocus=captureReadingFocus();$('#main').innerHTML=html;arrangeReadingSurface();bindSplitGesture();bindResultCard();bindOpeningQuestions();restoreReadingFocus(previousFocus);
+const top=$('#main').querySelector('.focus-top');
+if(top)top.append(saveWarning);else $('#main').prepend(saveWarning);
 $('#log').innerHTML=state.records.length?`<table><thead><tr><th>爻位</th><th>变次</th><th>左余</th><th>右余</th><th>移出（含挂一）</th><th>剩余</th></tr></thead><tbody>${state.records.map((x,i)=>`<tr><td>${names[Math.floor(i/3)]}</td><td>${i%3+1}</td><td>${x.left}</td><td>${x.right}</td><td>${x.total}</td><td>${49-state.records.slice(Math.floor(i/3)*3,i+1).reduce((a,b)=>a+b.total,0)}</td></tr>`).join('')}</tbody></table>`:'此筮尚未起笔。每落定一变，便在此留下一记。';updateStorageStatus()}
 function confirmRemainders(){if(!valid())return;if(!automaticBatch)undo.push(copy(state));state.step=4;save();render()}
 function textRecord(s){const v=lines(s);let t=`蓍草问易\n起卦时间：${new Date(s.date).toLocaleString('zh-CN')}（查看设备当地时间）\n起卦时间 UTC：${new Date(s.date).toISOString()}\n所问：${s.question||'未填写'}\n所求：${s.purpose||'未填写'}\n方法：49 根，三变皆挂一（${s.mode==='virtual'?'屏上分蓍':'执蓍手记'}）\n六爻（自下而上）：${v.join('、')}\n`;if(v.length===6){const a=info(v),b=info(v,true);t+=`本卦：第 ${a.number} 卦 ${a.name}（${a.description}）\n之卦：第 ${b.number} 卦 ${b.name}（${b.description}）\n动爻：${v.map((x,i)=>x===6||x===9?lineLabel(x,i):null).filter(Boolean).join('、')||'无'}\n卦画（自上而下）：\n${v.slice().reverse().map(x=>(x%2?'━━━━━━':'━━  ━━')+' '+types[x]+(x===6||x===9?'（动）':'')).join('\n')}\n`}t+='\n揲蓍明细：\n'+s.records.map((r,i)=>`${names[Math.floor(i/3)]} 第${i%3+1}变：${r.split?`分堆左${r.split}，右${49-s.records.slice(Math.floor(i/3)*3,i).reduce((n,x)=>n+x.total,0)-r.split}（${r.splitMethod==='random'?'随机分堆':'手动分堆'}），`:''}左余${r.left}，右余${r.right}，挂一1，移出${r.total}，剩余${49-s.records.slice(Math.floor(i/3)*3,i+1).reduce((n,x)=>n+x.total,0)}`).join('\n');return t+'\n\n手记：\n'+s.notes+(v.length===6?'\n\n请 AI 参解此卦：\n'+AI_REQUEST:'')}
@@ -216,11 +294,18 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&moreMenu.op
 document.addEventListener('focusin',event=>{if(!moreMenu.contains(event.target))closeMoreMenu()});
 $('#clearBtn').onclick=()=>{$('#clearError').textContent='';$('#clearDialog').showModal()};
 function clearAllData(){
-const clean=fresh();
-try{localStorage.setItem(KEY,JSON.stringify({state:clean,undo:[],archive:[]}))}catch(e){$('#clearError').textContent='浏览器未允许清除保存的数据，原记录仍保留。请检查浏览器存储设置后重试。';return}
-state=clean;undo=[];archive=[];readBlocked=false;blockedRaw=null;storageOK=true;storageReason='';pristineJSON=journalJSON();lastSavedJSON=pristineJSON;
-$('#historyDialog').close();$('#historyList').textContent='';$('#archiveView').textContent='';
-$('#clearDialog').close();render();$('#status').textContent='旧录已清，可重新起筮。';$('.more > summary').focus();
+    return withJournalLock(()=>{
+        if(!checkJournalVersion()){
+            $('#clearError').textContent='其他标签页已更新卦录，未执行清除。请先返回并载入最新卦录。';
+            return false;
+        }
+        const clean=fresh();
+        storeJournal(JSON.stringify({state:clean,undo:[],archive:[]}));
+        state=clean;undo=[];archive=[];readBlocked=false;blockedRaw=null;pristineJSON=lastSavedJSON;
+        $('#historyDialog').close();$('#historyList').textContent='';$('#archiveView').textContent='';
+        $('#clearDialog').close();render();$('#status').textContent='旧录已清，可重新起筮。';$('.more > summary').focus();
+        return true;
+    },()=>{$('#clearError').textContent='浏览器未允许清除保存的数据，原记录仍保留。请检查浏览器存储设置后重试。';return false});
 }
 function newReading(){archive.unshift(copy(state));state=fresh();undo=[];save();render()}
 $('#historyBtn').onclick=()=>{$('#archiveView').textContent='';$('#historyList').innerHTML=`<button onclick="downloadCurrent()">存下此录（未成卦亦可）</button>`+(archive.length?archive.map((s,i)=>`<button class="historyitem" onclick="viewArchive(${i})">${escapeHTML(new Date(s.date).toLocaleString('zh-CN'))} · ${lines(s).length}/6 爻<br>${escapeHTML(s.question||'未填写所问')}</button>`).join(''):'<p>此处尚无旧录。待一卦收存，再来回看。</p>');$('#historyDialog').showModal()};
@@ -296,5 +381,5 @@ return ''}
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state.step===6)drawResultCard()});
 render();
 </script>
-<script defer src="/static/js/visit-stats.js?v=2026102901"></script>
+<script defer src="/static/js/visit-stats.js?v=2026121201"></script>
 </body></html>

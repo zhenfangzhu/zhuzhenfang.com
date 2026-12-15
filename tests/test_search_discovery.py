@@ -44,6 +44,16 @@ def deployment(sha="new", *, status="completed", conclusion="success", branch="m
 
 
 class SearchDiscoveryTests(unittest.TestCase):
+    def test_every_published_essay_is_in_the_sitemap_and_eligible_for_notification(self):
+        urls = notify.sitemap_urls((ROOT / "sitemap.xml").read_bytes())
+        for directory in ("notes", "en/notes"):
+            for page in (ROOT / directory).glob("*/index.html"):
+                path = page.relative_to(ROOT).as_posix()
+                url = notify.page_url(path)
+                with self.subTest(path=path):
+                    self.assertIn(url, urls)
+                    self.assertEqual(notify.changed_urls(urls, urls, [path]), [url])
+
     def test_sitemap_urls_are_unique_public_canonical_pages_with_plausible_dates(self):
         urls = notify.sitemap_urls((ROOT / "sitemap.xml").read_bytes())
         for url, lastmod in urls.items():

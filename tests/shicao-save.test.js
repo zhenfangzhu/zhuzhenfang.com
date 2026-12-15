@@ -168,7 +168,7 @@ const initialFixture = JSON.stringify({ state: fixtureState(), undo: [fixtureSta
 function storageError(name) { const error = new Error(name); error.name = name; return error; }
 
 function setup(options = {}) {
-    const storage = {
+    const storage = options.storage || {
         value: Object.hasOwn(options, "storedValue") ? options.storedValue : initialFixture,
         attempts: [], readError: options.readError || null, writeError: options.writeError || null,
         getItem(key) { assert.equal(key, storageKey); if (this.readError) throw this.readError; return this.value; },
@@ -194,6 +194,8 @@ function setup(options = {}) {
         return element;
     };
     const window = new MemoryElement("window", document);
+    window.navigator = { locks: options.locks };
+    window.confirm = () => { throw new Error("Unexpected draft discard prompt"); };
     window.matchMedia = () => ({ matches: false, addEventListener() {} });
     const timers = [];
     const context = vm.createContext({
@@ -227,6 +229,94 @@ test("loading and rendering a valid journal do not rewrite stored history or und
     assert.equal(app.storage.value, initialFixture);
     assert.equal(app.storage.attempts.length, 0);
     assert.equal(app.get("#saveWarning").hidden, true);
+});
+
+test("a stale tab cannot overwrite another tab even before a storage event, and can export both versions", async () => {
+    const first = setup({ storedValue: null });
+    const second = setup({ storage: first.storage });
+    first.input("#intentionInput", "第一页的问题");
+    const latest = first.storage.value;
+    second.input("#purposeInput", "第二页的所求");
+    assert.equal(first.storage.value, latest);
+    assert.match(second.get("#saveWarningText").textContent, /其他标签页/);
+    assert.equal(second.get("#retryJournal").textContent, "载入最新卦录");
+    assert.equal(second.leave().defaultPrevented, true);
+    assert.equal(await second.exportOriginal(), latest);
+    assert.equal((await second.exportCurrent()).state.purpose, "第二页的所求");
+    second.window.confirm = message => { assert.match(message, /放弃/); return false; };
+    assert.equal(second.retry(), false);
+    assert.equal(second.get("#purposeInput").value, "第二页的所求");
+    second.window.confirm = () => true;
+    assert.equal(second.retry(), true);
+    assert.equal(second.get("#saveWarning").hidden, true);
+    assert.equal(second.get("#intentionInput").value, "第一页的问题");
+    assert.equal(second.leave().defaultPrevented, false);
+    assert.equal(first.storage.attempts.length, 1, "Reloading must not write");
+    second.input("#purposeInput", "重载后输入");
+    assert.equal(JSON.parse(first.storage.value).state.question, "第一页的问题");
+    assert.equal(JSON.parse(first.storage.value).state.purpose, "重载后输入");
+});
+
+test("storage events pause autosave and stale clears without interrupting a draft", async () => {
+    const first = setup();
+    const second = setup({ storage: first.storage });
+    first.input("#intentionInput", "新问题");
+    second.window.emit("storage", { key: "unrelated" });
+    assert.equal(second.get("#saveWarning").hidden, true);
+    second.window.emit("storage", { key: storageKey });
+    assert.equal(second.get("#saveWarning").hidden, false);
+    assert.equal(second.get("#intentionInput").value, "原有问题");
+    assert.equal(second.run("clearAllData()"), false);
+    assert.match(second.get("#clearError").textContent, /未执行清除/);
+    assert.equal(first.storage.attempts.length, 1);
+    first.input("#purposeInput", "新所求");
+    second.window.emit("storage", { key: storageKey });
+    assert.equal(await second.exportOriginal(), first.storage.value);
+    assert.equal(second.retry(), true, "No draft exists so no confirmation is necessary");
+    assert.deepEqual(second.snapshot(), first.snapshot());
+    second.window.emit("storage", { key: storageKey, newValue: initialFixture });
+    assert.equal(second.get("#saveWarning").hidden, true, "A delayed event must not block a fresh tab");
+});
+
+test("edits made while waiting for the journal lock are coalesced and checked against the winning tab", async () => {
+    const waiting = [];
+    const locks = {
+        request(name, action) {
+            assert.equal(name, storageKey);
+            return new Promise(resolve => waiting.push(() => resolve(action())));
+        }
+    };
+    const first = setup({ locks });
+    const second = setup({ storage: first.storage, locks });
+    first.input("#intentionInput", "本页第一问");
+    second.input("#purposeInput", "另一个标签页");
+    first.input("#intentionInput", "最后一问");
+    assert.equal(waiting.length, 2);
+    assert.equal(first.storage.value, initialFixture);
+    assert.equal(first.leave().defaultPrevented, true);
+    waiting.shift()();
+    waiting.shift()();
+    assert.equal(first.storage.attempts.length, 1);
+    assert.equal(first.leave().defaultPrevented, false);
+    assert.equal(JSON.parse(first.storage.value).state.question, "最后一问");
+    assert.equal(second.get("#saveWarning").hidden, false);
+    assert.equal(second.leave().defaultPrevented, true);
+    assert.equal((await second.exportCurrent()).state.purpose, "另一个标签页");
+});
+
+test("an external reset is not silently undone by a stale journal", () => {
+    const app = setup();
+    app.storage.value = null;
+    app.window.emit("storage", { key: null });
+    app.input("#purposeInput", "暂时留存");
+    assert.equal(app.storage.attempts.length, 0);
+    assert.equal(app.get("#exportStoredJournal").hidden, true);
+    app.window.confirm = () => true;
+    assert.equal(app.retry(), true);
+    assert.equal(app.snapshot().state.question, "");
+    assert.equal(app.storage.value, null);
+    app.input("#intentionInput", "另起一问");
+    assert.equal(JSON.parse(app.storage.value).state.question, "另起一问");
 });
 
 test("an initial read failure cannot replace an unknown journal on startup or later edits", async () => {
@@ -394,4 +484,7 @@ test("older journals missing optional fields keep their readings and are normali
     assert.equal(app.snapshot().state.question, "原有问题");
     assert.equal(app.snapshot().state.mode, "virtual");
     assert.equal(app.snapshot().archive[0].notes, "");
+    app.input("#purposeInput", "旧录恢复后填写");
+    assert.equal(app.get("#saveWarning").hidden, true);
+    assert.equal(JSON.parse(app.storage.value).state.purpose, "旧录恢复后填写");
 });

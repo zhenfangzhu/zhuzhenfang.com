@@ -1,18 +1,87 @@
 <!doctype html>
-<html lang="zh-CN" data-language="zh">
+<html lang="zh-CN" data-language="zh" data-language-default="browser">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>绝大多数人只是个“2B 本地小模型”</title>
-    <link rel="stylesheet" href="../../static/css/home.css">
-    <link rel="stylesheet" href="../../static/css/site-language.css">
-    <link rel="stylesheet" href="../../static/css/site-chrome.css">
-    <link rel="stylesheet" href="../../static/css/notes.css">
-    <link rel="stylesheet" href="./essay.css">
-    <script defer src="../../static/js/site-language.js"></script>
+    <meta name="description" content="从预训练、微调到奖励函数，朱振方借大模型的训练过程，思考人如何更新自己的判断，选择自己的人生目标。">
+    <meta name="author" content="Zhenfang Zhu">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#151514" media="(prefers-color-scheme: dark)">
+    <title>绝大多数人只是个“2B 本地小模型” ｜ 朱振方</title>
+    <link rel="canonical" href="https://zhuzhenfang.com/notes/2b-local-model/">
+    <meta property="og:title" content="绝大多数人只是个“2B 本地小模型”">
+    <meta property="og:description" content="从预训练、微调到奖励函数，朱振方借大模型的训练过程，思考人如何更新自己的判断，选择自己的人生目标。">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://zhuzhenfang.com/notes/2b-local-model/">
+    <link rel="icon" type="image/x-icon" href="../../static/assets/favicon.ico?v=2026071601">
+    <link href="../../static/css/home.css?v=2026102606" rel="stylesheet">
+    <link href="../../static/css/site-language.css?v=2026102606" rel="stylesheet">
+    <script>(()=>{let l;try{l=localStorage.getItem('site-language')}catch(e){}if(l!=='en'&&l!=='zh')l=navigator.language.toLowerCase().startsWith('zh')?'zh':'en';document.documentElement.dataset.language=l;document.documentElement.lang=l==='zh'?'zh-CN':'en'})();</script>
+    <script defer src="../../static/js/site-language.js?v=2026102606"></script>
+    <link rel="stylesheet" href="/static/css/site-chrome.css?v=2026102606">
+    <link rel="stylesheet" href="/static/css/notes.css?v=2026120203">
+
+    <link rel="stylesheet" href="./essay.css?v=2026121201">
+    <meta property="og:site_name" content="Zhenfang Zhu｜朱振方">
+    <meta property="og:image" content="https://zhuzhenfang.com/static/assets/img/photo-1200.jpg">
+    <meta property="og:image:alt" content="作者朱振方">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="绝大多数人只是个“2B 本地小模型”">
+    <meta name="twitter:description" content="从预训练、微调到奖励函数，朱振方借大模型的训练过程，思考人如何更新自己的判断，选择自己的人生目标。">
+    <meta name="twitter:image" content="https://zhuzhenfang.com/static/assets/img/photo-1200.jpg">
+    <script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "@id": "https://zhuzhenfang.com/notes/2b-local-model/#article",
+    "headline": "绝大多数人只是个“2B 本地小模型”",
+    "description": "从预训练、微调到奖励函数，朱振方借大模型的训练过程，思考人如何更新自己的判断，选择自己的人生目标。",
+    "mainEntityOfPage": "https://zhuzhenfang.com/notes/2b-local-model/",
+    "url": "https://zhuzhenfang.com/notes/2b-local-model/",
+    "inLanguage": "zh-CN",
+    "author": {
+        "@type": "Person",
+        "@id": "https://zhuzhenfang.com/#person",
+        "name": "朱振方",
+        "alternateName": "Zhenfang Zhu",
+        "url": "https://zhuzhenfang.com/"
+    },
+    "isPartOf": {
+        "@id": "https://zhuzhenfang.com/#website"
+    }
+}
+    </script>
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "朱振方",
+      "item": "https://zhuzhenfang.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "我相信的事",
+      "item": "https://zhuzhenfang.com/notes/things-i-believe/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "绝大多数人只是个“2B 本地小模型”",
+      "item": "https://zhuzhenfang.com/notes/2b-local-model/"
+    }
+  ]
+}
+    </script>
+    <script defer src="/static/js/visit-stats.js?v=2026121201"></script>
 </head>
-<body>
-    <header class="site-chrome"><a class="site-return" href="../../index.html"><span data-lang="zh">← 返回个人主页</span><span data-lang="en">← Back to homepage</span></a></header>
+<body data-title-zh="绝大多数人只是个“2B 本地小模型” ｜ 朱振方" data-title-en="绝大多数人只是个“2B 本地小模型” | Zhenfang Zhu">
+    <header class="site-chrome"><a class="site-return" href="/"><span data-lang="zh">← 返回个人主页</span><span data-lang="en">← Back to homepage</span></a></header>
     <a class="skip-link" href="#belief-content"><span data-lang="zh">跳到正文</span><span data-lang="en">Skip to essay</span></a>
     <main class="belief-page" id="belief-content">
         <article class="model-essay" lang="zh-CN">
@@ -35,8 +104,8 @@
                     <p><strong>绝大多数人活了一辈子，以为自己在独立思考，其实只是在死守出厂时写进底层的几行脏代码。</strong></p>
                 </section>
                 <section>
-                    <h2><span class="chapter-number">02.</span> 十八岁那年，你被“部署”了</h2>
-                    <p>预训练结束，你被送进了学校。叫 <strong>SFT（监督微调）</strong>。</p>
+                    <h2><span class="chapter-number">02.</span> 毕业那年，你被“部署”了</h2>
+                    <p>预训练还没结束，你就被送进了学校，开始了另一种训练，叫 <strong>SFT（监督微调）</strong>。</p>
                     <p>老师给你 Prompt，教材给你标准答案，考卷当你的裁判。你花了整整十几年，在一个封闭、无菌的温室数据集里反复刷权重，最终把自己微调成了一个完美的“做题家”。</p>
                     <p>然后，二十二岁那年——或者你在实验室里又多蹲了几年读完研、读完博——终于，你被一脚踢出温室，直接部署到了残酷的真实世界。</p>
                     <p class="crash"><strong>系统瞬间崩溃。</strong></p>
@@ -115,11 +184,11 @@
         </article>
 
         <nav class="note-next" aria-label="Things I Believe">
-            <a href="../things-i-believe/index.html"><span data-lang="zh">← 我相信的事</span><span data-lang="en">← Things I Believe</span></a>
+            <a href="/notes/things-i-believe/"><span data-lang="zh">← 我相信的事</span><span data-lang="en">← Things I Believe</span></a>
         </nav>
 
         <footer class="belief-footer">
-            <p>© 2026 <a rel="author" href="../../index.html"><span data-lang="zh">朱振方</span><span data-lang="en">Zhenfang Zhu</span></a></p>
+            <p>© 2026 <a rel="author" href="/"><span data-lang="zh">朱振方</span><span data-lang="en">Zhenfang Zhu</span></a></p>
             <p><span data-lang="zh">随笔</span><span data-lang="en">Note</span></p>
         </footer>
     </main>

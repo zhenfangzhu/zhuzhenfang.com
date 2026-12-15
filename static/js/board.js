@@ -25,6 +25,7 @@
     const createRoomMessage = document.getElementById("create-room-message");
     const createRoomButton = document.getElementById("create-room-button");
     const backToJoin = document.getElementById("back-to-join");
+    const privateRoomState = document.getElementById("private-room-state");
     const privateRoomExpiryText = document.getElementById("private-room-expiry-text");
     const privateBoardEditor = document.getElementById("private-board-editor");
     const privateSaveStatus = document.getElementById("private-save-status");
@@ -53,6 +54,7 @@
     let localDirty = false;
     let publicSavePromise = null;
     let publicSaveFailed = false;
+    let pendingPublicUpdate = null;
     let privateSaveTimer;
     let privateLastSavedContent = "";
     let privateDirty = false;
@@ -116,13 +118,21 @@
         privateSaveStatus.textContent = tr(key);
     }
 
+    function privateRoomExpired() {
+        return privateConflict && privateSaveIssue === "board.conflictExpired";
+    }
+
     function updateSaveActions() {
+        const expired = privateRoomExpired();
+        privateRoomState.textContent = tr(expired ? "status.privateExpired" : "board.unlocked");
+        privateRoomExpiryText.hidden = expired;
         publicSaveRecovery.hidden = !publicSaveFailed;
         privateSaveRecovery.hidden = !privateSaveFailed;
         retryPublicSaveButton.disabled = Boolean(publicSavePromise);
         retryPrivateSaveButton.disabled = Boolean(privateSavePromise) || privateLockPending || privateOpening || privateConflict || privateLatestLoading;
         privateSaveMessage.textContent = tr(privateSaveIssue);
-        privateConflictRecovery.hidden = !privateConflict;
+        privateConflictRecovery.hidden = !privateConflict || expired;
+        retryPrivateSaveButton.hidden = expired;
         privateLatestEditor.hidden = !privateLatestRevision;
         refreshPrivateLatestButton.disabled = Boolean(privateSavePromise) || privateLatestLoading || privateLockPending || privateOpening;
         savePrivateMergeButton.disabled = !privateLatestRevision || Boolean(privateSavePromise) || privateLatestLoading || privateLockPending || privateOpening;
@@ -146,6 +156,7 @@
 
     function setMode(mode) {
         const isPrivate = mode === "private";
+        status.hidden = isPrivate;
         publicMode.hidden = isPrivate;
         privateMode.hidden = !isPrivate;
 
@@ -376,6 +387,7 @@
         privateSaveFailed = false;
         clearPrivateCredentials();
         privateBoardEditor.value = "";
+        privateRoomExpiryText.dataset.timestamp = "";
         privateCopyStatus.textContent = "";
         privateCopyStatus.dataset.messageKey = "";
         updateSaveActions();
@@ -422,6 +434,7 @@
             if (room.id !== privateRoomId || room.key !== privateRoomKey) return false;
             if (!record) {
                 privateSaveIssue = "board.conflictExpired";
+                setPrivateSaveStatus("status.privateExpired");
                 return false;
             }
             const content = await decryptPrivateContent(record);
@@ -544,7 +557,7 @@
         clearTimeout(privateSaveTimer);
         privateDirty = !privateRoomExists || privateSaveFailed || privateBoardEditor.value !== privateLastSavedContent;
         if (privateConflict || privateLatestLoading) {
-            setPrivateSaveStatus("status.privateConflict");
+            setPrivateSaveStatus(privateRoomExpired() ? "status.privateExpired" : "status.privateConflict");
             return;
         }
         if (!privateDirty && !privateSavePromise) {
@@ -562,7 +575,14 @@
         updateSaveActions();
         try {
             const saved = await savePrivateBoard();
-            if (!saved || privateDirty || privateBoardEditor.value !== privateLastSavedContent) {
+            // Expired rooms cannot accept another save. Keep the draft until the
+            // user explicitly discards it, including when switching tabs.
+            if (privateRoomExpired() && !privateLatestLoading) {
+                if (!window.confirm(tr("board.discardExpired"))) {
+                    privateBoardEditor.focus();
+                    return false;
+                }
+            } else if (!saved || privateDirty || privateBoardEditor.value !== privateLastSavedContent) {
                 privateBoardEditor.focus();
                 return false;
             }
@@ -685,12 +705,32 @@
         }
     }
 
+    // Postgres timestamps may differ below JavaScript's millisecond precision.
+    function publicVersion(timestamp) {
+        if (!timestamp) return 0;
+        const fraction = timestamp.match(/\.(\d+)/)?.[1] || "";
+        return Date.parse(timestamp) * 1000 + Number(fraction.padEnd(6, "0").slice(3, 6));
+    }
+
+    function applyPublicUpdate() {
+        if (!pendingPublicUpdate || localDirty || publicSavePromise) return false;
+        const incoming = pendingPublicUpdate;
+        pendingPublicUpdate = null;
+        if (editor.value !== incoming.content) editor.value = incoming.content || "";
+        lastSavedContent = editor.value;
+        updateCount();
+        updatedAt.dataset.timestamp = incoming.updated_at;
+        updatedAt.textContent = formatTime(incoming.updated_at);
+        setStatus("ready", tr("status.synced"));
+        return true;
+    }
+
     function saveBoard() {
         clearTimeout(saveTimer);
         if (publicSavePromise) return publicSavePromise;
         if (!publicSaveFailed && editor.value === lastSavedContent) {
             localDirty = false;
-            setStatus("saved", tr("status.saved"));
+            if (!applyPublicUpdate()) setStatus("saved", tr("status.saved"));
             return Promise.resolve(true);
         }
 
@@ -707,6 +747,9 @@
                     .single();
 
                 if (error) throw error;
+                if (pendingPublicUpdate && publicVersion(pendingPublicUpdate.updated_at) <= publicVersion(data.updated_at)) {
+                    pendingPublicUpdate = null;
+                }
                 lastSavedContent = data.content;
                 publicSaveFailed = false;
                 localDirty = editor.value !== lastSavedContent;
@@ -724,6 +767,7 @@
         });
         publicSavePromise = saving.finally(() => {
             publicSavePromise = null;
+            applyPublicUpdate();
             updateSaveActions();
         });
         updateSaveActions();
@@ -734,7 +778,7 @@
         clearTimeout(saveTimer);
         localDirty = publicSaveFailed || editor.value !== lastSavedContent;
         if (!localDirty && !publicSavePromise) {
-            setStatus("saved", tr("status.saved"));
+            if (!applyPublicUpdate()) setStatus("saved", tr("status.saved"));
             return;
         }
         setStatus("saving", tr("status.waitSave"));
@@ -772,14 +816,11 @@
                 },
                 (payload) => {
                     const incoming = payload.new;
-                    if (!incoming || incoming.content === editor.value || localDirty || publicSavePromise) return;
-
-                    editor.value = incoming.content || "";
-                    lastSavedContent = editor.value;
-                    updateCount();
-                    updatedAt.dataset.timestamp = incoming.updated_at || "";
-                    updatedAt.textContent = formatTime(incoming.updated_at);
-                    setStatus("ready", tr("status.synced"));
+                    const latest = pendingPublicUpdate?.updated_at || updatedAt.dataset.timestamp;
+                    if (!incoming?.updated_at || publicVersion(incoming.updated_at) < publicVersion(latest)) return;
+                    // Keep only the newest update until the draft is undone or a save finishes.
+                    pendingPublicUpdate = incoming;
+                    applyPublicUpdate();
                 }
             )
             .subscribe((state) => {

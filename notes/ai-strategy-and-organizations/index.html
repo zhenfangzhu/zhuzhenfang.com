@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-language="zh">
+<html lang="zh-CN" data-language="zh" data-language-default="browser">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,7 +17,7 @@
     <link rel="icon" type="image/x-icon" href="../../static/assets/favicon.ico?v=2026071601">
     <link href="../../static/css/home.css?v=2026102606" rel="stylesheet">
     <link href="../../static/css/site-language.css?v=2026102606" rel="stylesheet">
-    <script>try{const l=localStorage.getItem('site-language');if(l==='en'||l==='zh'){document.documentElement.dataset.language=l;document.documentElement.lang=l==='zh'?'zh-CN':'en'}}catch(e){}</script>
+    <script>(()=>{let l;try{l=localStorage.getItem('site-language')}catch(e){}if(l!=='en'&&l!=='zh')l=navigator.language.toLowerCase().startsWith('zh')?'zh':'en';document.documentElement.dataset.language=l;document.documentElement.lang=l==='zh'?'zh-CN':'en'})();</script>
     <script defer src="../../static/js/site-language.js?v=2026102606"></script>
     <link rel="stylesheet" href="/static/css/site-chrome.css?v=2026102606">
     <link rel="stylesheet" href="/static/css/notes.css?v=2026121001">
@@ -68,7 +68,7 @@
     {
       "@type": "ListItem",
       "position": 2,
-      "name": "我所相信的事",
+      "name": "我相信的事",
       "item": "https://zhuzhenfang.com/notes/things-i-believe/"
     },
     {
@@ -80,6 +80,7 @@
   ]
 }
     </script>
+    <script defer src="/static/js/visit-stats.js?v=2026121201"></script>
 </head>
 <body data-title-zh="关于 AI、战略、组织，以及我们正在走向的未来 ｜ 朱振方" data-title-en="关于 AI、战略、组织，以及我们正在走向的未来 | Zhenfang Zhu">
     <header class="site-chrome"><a class="site-return" href="/"><span data-lang="zh">← 返回个人主页</span><span data-lang="en">← Back to homepage</span></a></header>
@@ -392,7 +393,7 @@
                 <p>研究员围绕问题开展工作，而不是围绕固定岗位等待指令。</p>
                 <p>但为什么只有研究员能够这样工作？</p>
                 <p><strong>如果 AI 让普通人也拥有了研究、设计、开发和执行的能力，普通人为什么不能像研究员一样工作？</strong></p>
-                <p>我断定且努力在做的，就是要让未来的 AI 原生组织，让普通人也能开展自主研究与创造的组织。</p>
+                <p>我正在努力建立一种 AI 原生组织，让普通人也能自主开展研究与创造。</p>
                 <p>它不会简单复制今天的 Lab。</p>
                 <p>理解一个新物种将会长成什么样，首先要理解它需要跨越多大的鸿沟。</p>
                 <p>技术是一道鸿沟。</p>

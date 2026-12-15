@@ -1,16 +1,14 @@
-:root {
-    color-scheme: light;
-    --page: #fff;
-    --ink: #282828;
-    --nav: #676767;
-    --secondary: #504945;
-    --divider: rgb(40 40 40 / 10%);
-}
-
 .model-essay {
     --red: #b22d1f;
     --rule: #c8c2b5;
     font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+    .model-essay {
+        --red: #ff998b;
+        --rule: #625e56;
+    }
 }
 
 .model-essay .belief-header {
@@ -20,6 +18,7 @@
     font-family: inherit;
     font-size: clamp(1.5rem, 4vw, 2rem);
     letter-spacing: normal;
+    text-wrap: balance;
 }
 .model-essay .belief-body {
     font-size: 1rem;
@@ -47,6 +46,7 @@
     font-size: clamp(1.55rem, 1.2rem + 1.4vw, 2.35rem);
     line-height: 1.3;
     letter-spacing: -.035em;
+    text-wrap: balance;
 }
 .chapter-number {
     display: block;

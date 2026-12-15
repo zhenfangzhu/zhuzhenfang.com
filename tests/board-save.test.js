@@ -116,6 +116,7 @@ async function setup(options = {}) {
         }
     };
     const window = {
+        confirm() { throw new Error("Unexpected discard prompt"); },
         BOARD_CONFIG: { supabaseUrl: "https://offline.invalid", supabaseAnonKey: "test-only", boardId: "public" },
         supabase: { createClient: () => client },
         history: { replaceState() {} },
@@ -187,7 +188,7 @@ async function setup(options = {}) {
             windowEvents.emit("beforeunload", event);
             return event;
         },
-        remote(content) { realtime({ new: { content, updated_at: timestamp } }); },
+        remote(content, updated_at = timestamp) { realtime({ new: { content, updated_at } }); },
         async language(value) {
             language = value;
             await windowEvents.emit("site-language-change");
@@ -304,6 +305,51 @@ test("public edit reverted before saving accepts later realtime updates", async 
     await board.tick();
     assert.deepEqual(board.publicWrites, []);
 });
+
+test("undoing a draft displays the latest remote update received while editing, without writing", async () => {
+    const board = await setup();
+    board.input("board-editor", "Temporary edit");
+    board.remote("Their latest", "2026-09-12T12:00:01.123567+00:00");
+    board.remote("Out of order", "2026-09-12T12:00:01.123456Z");
+    assert.equal(board.get("board-editor").value, "Temporary edit");
+    board.input("board-editor", "Public A");
+    assert.equal(board.get("board-editor").value, "Their latest");
+    assert.equal(board.get("status-text").textContent, "已同步新内容");
+    assert.equal(board.get("character-count").textContent, "12");
+    assert.equal(board.leave().defaultPrevented, false);
+    await board.tick();
+    assert.deepEqual(board.publicWrites, []);
+    board.remote("Even older", timestamp);
+    assert.equal(board.get("board-editor").value, "Their latest");
+});
+
+test("realtime text equal to the draft still supersedes an older pending update on undo", async () => {
+    const board = await setup();
+    board.input("board-editor", "Matching text");
+    board.remote("Other text", "2026-09-12T12:00:01Z");
+    board.remote("Matching text", "2026-09-12T12:00:02Z");
+    board.input("board-editor", "Public A");
+    assert.equal(board.get("board-editor").value, "Matching text");
+    await board.tick();
+    assert.deepEqual(board.publicWrites, []);
+});
+
+for (const remoteIsNewer of [true, false]) {
+    test(`public updates during a save are ordered by server time, newer remote: ${remoteIsNewer}`, async () => {
+        const board = await setup();
+        const saving = deferred();
+        board.service.savePublic = () => saving.promise;
+        board.input("board-editor", "Local edit");
+        await board.tick();
+        board.remote("Remote edit", remoteIsNewer ? "2026-09-12T12:00:03Z" : "2026-09-12T12:00:01Z");
+        assert.equal(board.get("board-editor").value, "Local edit");
+        saving.resolve({ data: { content: "Local edit", updated_at: "2026-09-12T12:00:02Z" } });
+        await board.flush();
+        assert.equal(board.get("board-editor").value, remoteIsNewer ? "Remote edit" : "Local edit");
+        assert.deepEqual(board.publicWrites, ["Local edit"]);
+        assert.equal(board.leave().defaultPrevented, false);
+    });
+}
 
 test("canceling the leave prompt keeps public and private autosave timers active", async () => {
     const board = await setup();
@@ -584,6 +630,61 @@ test("a conflict with a temporarily unreadable latest version keeps the draft an
     assert.equal(board.get("save-private-merge").disabled, false);
     assert.equal(board.get("private-board-editor").value, "Preserve me");
 });
+
+for (const action of ["lock-private-room", "public-tab"]) {
+    test(`an expired room allows a confirmed exit via ${action} and preserves the draft on cancel`, async () => {
+        const board = await setup();
+        await board.openPrivate();
+        board.remote("Latest public update");
+        assert.equal(board.get("board-status").hidden, true);
+        assert.equal(board.get("private-room-expiry-text").hidden, false);
+        assert.equal(board.get("private-room-state").textContent, "当前房间已解锁");
+        board.service.savePrivate = async () => ({ error: { code: "PT409" } });
+        board.service.readPrivate = async () => ({ data: null });
+        board.input("private-board-editor", "Keep me");
+        await board.tick();
+        assert.match(board.get("private-save-status").textContent, /过期/);
+        assert.equal(board.get("private-room-state").textContent, board.get("private-save-status").textContent);
+        assert.equal(board.get("private-room-expiry-text").hidden, true);
+        assert.equal(board.get("private-conflict-recovery").hidden, true);
+        assert.equal(board.get("retry-private-save").hidden, true);
+        const prompts = [];
+        board.window.confirm = message => { prompts.push(message); return false; };
+        await board.click(action);
+        assert.match(prompts[0], /放弃草稿/);
+        assert.equal(board.get("private-workspace").hidden, false);
+        assert.equal(board.get("private-board-editor").value, "Keep me");
+        assert.equal(board.leave().defaultPrevented, true);
+        await board.language("en");
+        board.input("private-board-editor", "Still here");
+        assert.match(board.get("private-save-status").textContent, /expired/);
+        assert.equal(board.get("private-room-state").textContent, board.get("private-save-status").textContent);
+        assert.equal(board.get("private-room-expiry-text").hidden, true);
+        await board.click("copy-private-draft");
+        assert.deepEqual(board.clipboard, ["Still here"]);
+        board.window.confirm = message => { prompts.push(message); return true; };
+        await board.click(action);
+        assert.match(prompts[1], /Discard the draft/);
+        assert.equal(board.get("public-mode").hidden, action !== "public-tab");
+        assert.equal(board.get("board-status").hidden, action !== "public-tab");
+        assert.equal(board.get("private-workspace").hidden, true);
+        assert.equal(board.get("private-board-editor").value, "");
+        assert.equal(board.privateWrites.length, 1);
+        assert.equal(board.leave().defaultPrevented, false);
+        await board.click("private-tab");
+        await board.click("show-create-room");
+        assert.equal(board.get("private-create-panel").hidden, false);
+        board.service.savePrivate = async () => board.privateResult();
+        board.get("new-room-password").value = "123456";
+        board.get("confirm-room-password").value = "123456";
+        await board.get("create-room-form").emit("submit");
+        assert.equal(board.get("private-room-state").textContent, "Current room unlocked");
+        assert.equal(board.get("private-room-expiry-text").hidden, false);
+        assert.match(board.get("private-room-expiry-text").textContent, /Content expires/);
+        assert.equal(board.get("private-save-status").textContent, "Saved and encrypted");
+        assert.equal(board.get("board-status").hidden, true);
+    });
+}
 
 test("a lost successful private save response is verified rather than overwritten on retry", async () => {
     const board = await setup();

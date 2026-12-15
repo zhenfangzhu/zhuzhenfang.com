@@ -138,7 +138,7 @@ function dreams({ nativeTransition = false, reducedMotion = false } = {}) {
         location: { origin: 'https://example.test', assign: url => navigations.push(url) },
         setTimeout: callback => timers.push(callback)
     };
-    vm.runInNewContext(readFileSync(join(root, 'static/js/dream-navigation.js'), 'utf8'), { document, window });
+    vm.runInNewContext(readFileSync(join(root, 'static/js/dream-navigation.js'), 'utf8'), { document, window, URL });
     const link = { origin: window.location.origin, href: 'https://example.test/dreams/entry/' };
     return {
         classes, navigations,
@@ -148,9 +148,21 @@ function dreams({ nativeTransition = false, reducedMotion = false } = {}) {
             timers.forEach(callback => callback());
             return event;
         },
-        restore() { events.get('pageshow')({ persisted: true }); }
+        restore() { events.get('pageshow')({ persisted: true }); },
+        swap(event) { events.get('pageswap')(event); }
     };
 }
+
+test('dream transitions stay within the archive and skip the homepage', () => {
+    const page = dreams({ nativeTransition: true });
+    let skipped = 0;
+    const viewTransition = { skipTransition() { skipped++; } };
+    page.swap({ activation: null, viewTransition: null });
+    page.swap({ viewTransition, activation: { entry: { url: 'https://example.test/dreams/entry/' } } });
+    assert.equal(skipped, 0);
+    page.swap({ viewTransition, activation: { entry: { url: 'https://example.test/' } } });
+    assert.equal(skipped, 1);
+});
 
 test('back-forward cache restores visible dream content after fallback navigation', () => {
     const page = dreams();

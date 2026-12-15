@@ -1,5 +1,10 @@
 (() => {
     const status = document.querySelector("[data-visit-stats-status]");
+    // Never send local preview visits or file paths to the public counter.
+    if (window.location?.protocol === "file:" || ["localhost", "127.0.0.1", "[::1]"].includes(window.location?.hostname)) {
+        if (status) status.hidden = true;
+        return;
+    }
     let failStatistics = () => {};
 
     if (status) {
@@ -30,9 +35,22 @@
     }
 
     function loadStatistics() {
-        // Start in a later task so neither the library nor its JSONP request
-        // can hold the page's load event open when the stats service is slow.
+        // A slow counter must never hold the page's load event open.
         window.setTimeout(() => {
+            if (!status) {
+                // Only the homepage displays totals. Count other visits without
+                // granting a third-party script access to the editor or local data.
+                const callback = "BusuanziCallback_" + Math.floor(Math.random() * 2 ** 40);
+                fetch("https://busuanzi.ibruce.info/busuanzi?jsonpCallback=" + callback, {
+                    mode: "no-cors",
+                    credentials: "include",
+                    referrer: location.origin + location.pathname,
+                    referrerPolicy: "no-referrer-when-downgrade",
+                    cache: "no-store",
+                    keepalive: true
+                }).catch(() => {});
+                return;
+            }
             const script = document.createElement("script");
             script.async = true;
             script.src = "https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js";
