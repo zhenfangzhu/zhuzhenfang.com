@@ -884,7 +884,11 @@ class SiteContractTests(unittest.TestCase):
             page = read(path)
             self.assertIn('class="mobile-profile-visual"', page)
             prefix = "." if path == "index.html" else ".."
-            self.assertIn(f'srcset="{prefix}/static/assets/img/photo-600.webp 600w, {prefix}/static/assets/img/photo-1200.webp 1200w"', page)
+            srcset = f'{prefix}/static/assets/img/photo-600.webp 600w, {prefix}/static/assets/img/photo-1200.webp 1200w'
+            # The hidden layout can still download a portrait. Both must select the same file.
+            sizes = re.findall(rf'<source\b[^>]*srcset="{re.escape(srcset)}"[^>]*sizes="([^"]+)"', page)
+            self.assertEqual(len(sizes), 2, path)
+            self.assertEqual(sizes[0], sizes[1], path)
 
         css = read("static/css/home.css")
         self.assertRegex(css, r"\.mobile-profile-visual\s*\{[^}]*aspect-ratio:\s*4 / 3")
