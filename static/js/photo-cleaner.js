@@ -6,8 +6,8 @@
     const preview = byId("preview");
     const download = byId("download");
     const workspace = byId("workspace");
-    const codec = window.photoCodec;
     const errors = {
+        scanner: ["照片检查工具加载失败，请检查网络后重新选图。", "Could not load the scanner. Check your connection and choose the photo again."],
         format: ["请选择 JPEG、PNG、WebP、AVIF 或 HEIC 静态照片。", "Choose a still JPEG, PNG, WebP, AVIF or HEIC photo."],
         animated: ["暂不支持动图。请先导出一张静态照片。", "Animated images are not supported. Export a still image first."],
         size: ["图片过大。请选择 50 MB、5200 万像素以内且单边不超过 16384 像素的照片。", "Use a photo up to 50 MB, 52 megapixels and 16,384 pixels per side."],
@@ -20,8 +20,6 @@
     const terminal = byId("terminal");
     const scanPhoto = byId("scan-photo");
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const metadata = window.photoMetadata;
-    const inspector = window.photoInspector;
     const details = window.photoDetails;
     const maskBefore = byId("mask-before");
     let masked = maskBefore.checked;
@@ -63,6 +61,36 @@
     let activeEffect;
     let audio;
     let soundOn = true;
+
+    // Start these same-site scripts while the picker is open. Classic scripts
+    // also work when the page is opened directly from a local checkout.
+    const scannerScripts = {
+        ExifReader: "../static/vendor/exifreader/exif-reader.js?v=45800",
+        photoCodec: "../static/js/photo-codec.js?v=2026121204",
+        photoMetadata: "../static/js/photo-metadata.js?v=2026121208",
+        photoLocation: "../static/js/photo-location.js?v=2026121208",
+        photoInspector: "../static/js/photo-inspector.js?v=2026121208"
+    };
+    let scannerReady;
+    function prepareScanner() {
+        if (scannerReady) return scannerReady;
+        const pending = Object.entries(scannerScripts).map(([name, src]) => {
+            if (window[name]) return true;
+            return new Promise(resolve => {
+                const script = document.createElement("script");
+                script.src = src;
+                script.onload = () => resolve(Boolean(window[name]));
+                script.onerror = () => resolve(false);
+                document.head.append(script);
+            });
+        });
+        scannerReady = Promise.all(pending).then(loaded => {
+            if (loaded.every(Boolean)) return true;
+            scannerReady = null; // Retry only missing scripts on the next selection.
+            return false;
+        });
+        return scannerReady;
+    }
 
     function tone(frequency) {
         if (!soundOn || audio?.state !== "running") return;
@@ -332,8 +360,11 @@
     }
 
     async function inspectFile(file, current) {
-        const bytes = new Uint8Array(await file.arrayBuffer());
+        const [data, ready] = await Promise.all([file.arrayBuffer(), prepareScanner()]);
         if (generation !== current) return;
+        if (!ready) throw new Error("scanner");
+        const {photoCodec: codec, photoMetadata: metadata, photoInspector: inspector} = window;
+        const bytes = new Uint8Array(data);
         const mime = codec.identify(bytes);
         const report = metadata.inspect(bytes, mime, {details:true});
         const info = await inspector.read(bytes, {type:mime, name:file.name, size:file.size, lastModified:file.lastModified}, report);
@@ -411,6 +442,7 @@
 
     async function erase() {
         if (stage !== "review" || !currentPhoto?.source) return;
+        const {photoCodec: codec, photoMetadata: metadata, photoInspector: inspector} = window;
         prepareSound();
         const current = generation;
         const {findings, width, height} = currentPhoto;
@@ -470,6 +502,7 @@
     motion.addEventListener?.("change", () => { if (motion.matches) activeEffect?.stop(); });
     choose.addEventListener("click", () => {
         prepareSound();
+        prepareScanner();
         input.click();
     });
     input.addEventListener("change", () => process(input.files));

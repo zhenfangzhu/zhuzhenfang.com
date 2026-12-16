@@ -121,7 +121,7 @@ test('the photo page loads local code only and forbids network calls and form su
     const digest = createHash('sha256').update(bootstrap).digest('base64');
     assert.ok(policy.split('; ').includes("script-src 'self' 'sha256-" + digest + "'"));
     for (const [, src] of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
-        assert.match(src, /^\.\.\/static\/(?:js\/(?:site-language|photo-cleaner|photo-codec|photo-metadata|photo-location|photo-inspector|photo-details|photo-viewfinder)|vendor\/exifreader\/exif-reader)\.js\?v=\d+$/);
+        assert.match(src, /^\.\.\/static\/js\/(?:site-language|photo-cleaner|photo-details|photo-viewfinder)\.js\?v=\d+$/);
     }
 });
 
@@ -133,11 +133,27 @@ test('local previews resolve the homepage and photo tool styles and scripts from
         const file = new URL(path, root);
         const html = readFileSync(file, 'utf8');
         const resources = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:href|src)="([^"]+\.(?:css|js)\?[^"]+)"/g)];
-        assert.equal(resources.length, path.startsWith('photo-cleaner/') ? 13 : 4);
+        assert.equal(resources.length, path.startsWith('photo-cleaner/') ? 8 : 4);
         for (const [, ref] of resources) {
             const url = new URL(ref, file);
             assert.ok(url.href.startsWith(root.href + 'static/'), path + ' ' + ref);
             assert.ok(existsSync(url), url.href);
         }
+    }
+});
+
+test('the five scan dependencies are local files loaded on demand, including for file previews', () => {
+    const {pathToFileURL} = require('node:url');
+    const {existsSync} = require('node:fs');
+    const page = pathToFileURL(join(__dirname, '../photo-cleaner/index.html'));
+    const html = readFileSync(page, 'utf8');
+    const controller = readFileSync(join(__dirname, '../static/js/photo-cleaner.js'), 'utf8');
+    const lazy = [...controller.matchAll(/"(\.\.\/static\/[^"]+\.js\?v=\d+)"/g)].map(m => m[1]);
+    assert.deepEqual(lazy.map(ref => ref.split('/').pop().split('?')[0]).sort(), [
+        'exif-reader.js', 'photo-codec.js', 'photo-inspector.js', 'photo-location.js', 'photo-metadata.js'
+    ]);
+    for (const ref of lazy) {
+        assert.ok(!html.includes(ref.split('?')[0]), ref);
+        assert.ok(existsSync(new URL(ref, page)), ref);
     }
 });

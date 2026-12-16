@@ -482,6 +482,15 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn(".bbs-topic-columns", css)
         self.assertIn("<loc>https://zhuzhenfang.com/dreams/</loc>", sitemap)
 
+    def test_dream_pages_share_styles_and_use_inline_icons(self):
+        archive = read("dreams/index.html")
+        stylesheet = re.search(r'dream-forum\.css\?v=\d+', archive).group(0)
+        for path in (ROOT / "dreams").rglob("index.html"):
+            page = path.read_text(encoding="utf-8")
+            self.assertIn(stylesheet, page, path)
+            self.assertNotIn("bootstrap-icons", page, path)
+            self.assertRegex(page, r'<svg\b[^>]*aria-hidden="true"')
+
     def test_dream_entries_use_smooth_progressive_navigation(self):
         dreams = read("dreams/index.html")
         css = read("static/css/dream-forum.css")
