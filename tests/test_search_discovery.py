@@ -2,13 +2,15 @@
 
 from datetime import date, datetime, timedelta, timezone
 from contextlib import redirect_stdout
-from html.parser import HTMLParser
 import io
 import os
 import importlib.util
 from pathlib import Path
 import unittest
 from unittest.mock import patch
+from urllib.robotparser import RobotFileParser
+
+from test_echoes import Page
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,21 +18,6 @@ spec = importlib.util.spec_from_file_location("notify_indexnow", ROOT / "scripts
 notify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(notify)
 ORIGIN = notify.ORIGIN
-
-
-class PageHead(HTMLParser):
-    def __init__(self, source):
-        super().__init__()
-        self.canonical = []
-        self.robots = []
-        self.feed(source)
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if tag == "link" and attrs.get("rel") == "canonical":
-            self.canonical.append(attrs.get("href"))
-        if tag == "meta" and attrs.get("name") == "robots":
-            self.robots.append(attrs.get("content", ""))
 
 
 def sitemap(*rows):
@@ -44,6 +31,29 @@ def deployment(sha="new", *, status="completed", conclusion="success", branch="m
 
 
 class SearchDiscoveryTests(unittest.TestCase):
+    def test_search_crawlers_can_reach_the_sitemap_and_its_pages(self):
+        rules = RobotFileParser()
+        rules.parse((ROOT / "robots.txt").read_text(encoding="utf-8").splitlines())
+        self.assertEqual(rules.site_maps(), [ORIGIN + "/sitemap.xml"])
+        urls = notify.sitemap_urls((ROOT / "sitemap.xml").read_bytes())
+        for bot in ("Googlebot", "bingbot", "OAI-SearchBot"):
+            for url in [*rules.site_maps(), *urls]:
+                with self.subTest(bot=bot, url=url):
+                    self.assertTrue(rules.can_fetch(bot, url))
+
+    def test_language_variants_list_themselves_and_each_other(self):
+        for routes in (
+            {"en": "/en/", "zh-CN": "/zh/", "x-default": "/"},
+            {"en": "/en/notes/make-it-exist/", "zh-CN": "/notes/make-it-exist/"},
+        ):
+            expected = [(lang, ORIGIN + route) for lang, route in routes.items()]
+            for route in routes.values():
+                with self.subTest(route=route):
+                    page = Page(ROOT / route.lstrip("/") / "index.html")
+                    alternates = [(link.attrs["hreflang"], link.attrs.get("href"))
+                                  for link in page.elements("link", rel="alternate") if "hreflang" in link.attrs]
+                    self.assertCountEqual(alternates, expected)
+
     def test_every_published_essay_is_in_the_sitemap_and_eligible_for_notification(self):
         urls = notify.sitemap_urls((ROOT / "sitemap.xml").read_bytes())
         for directory in ("notes", "en/notes"):
@@ -61,9 +71,12 @@ class SearchDiscoveryTests(unittest.TestCase):
                 relative = url[len(ORIGIN) + 1:]
                 path = ROOT / (relative + "index.html" if url.endswith("/") else relative)
                 self.assertTrue(path.is_file(), "Sitemap must not advertise a missing page")
-                page = PageHead(path.read_text(encoding="utf-8"))
-                self.assertEqual(page.canonical, [url], "Sitemap must use the page's canonical URL")
-                self.assertFalse(any("noindex" in value.lower() for value in page.robots))
+                page = Page(path)
+                self.assertEqual([link.attrs.get("href") for link in page.elements("link", rel="canonical")], [url])
+                self.assertEqual([meta.attrs.get("content") for meta in page.elements("meta", property="og:url")], [url])
+                for meta in page.elements("meta"):
+                    if meta.attrs.get("name", "").lower() in {"robots", "googlebot", "bingbot", "oai-searchbot"}:
+                        self.assertNotRegex(meta.attrs["content"].lower(), r"\b(noindex|none)\b")
                 if lastmod:
                     self.assertLessEqual(date.fromisoformat(lastmod), datetime.now(timezone(timedelta(hours=8))).date())
 

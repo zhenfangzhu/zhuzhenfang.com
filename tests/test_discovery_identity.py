@@ -6,26 +6,52 @@ from pathlib import Path
 import re
 import unittest
 
-from test_echoes import Page, is_type, normalized
+from test_echoes import ORIGIN, Page, is_type, normalized
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PERSON_ID = 'https://zhuzhenfang.com/#person'
+PROFILE_PAGES = ('index.html', 'en/index.html', 'zh/index.html', 'about/index.html')
+PERSON_ID = ORIGIN + '/#person'
+SITE_ID = ORIGIN + '/#website'
 COMPANY_URL = 'https://redding-ai.com/'
 COMPANY_ABOUT = 'https://www.redding-ai.com/about.html'
 
 
 class DiscoveryIdentityTests(unittest.TestCase):
-    def test_profiles_reuse_one_person_and_cite_the_actual_company_profile(self):
-        for relative in ['index.html', 'en/index.html', 'zh/index.html', 'about/index.html']:
+    def test_profiles_reference_one_site_and_have_distinct_consistent_descriptions(self):
+        descriptions = set()
+        for relative in PROFILE_PAGES:
             with self.subTest(page=relative):
-                nodes = Page(ROOT / relative).structured_nodes()
+                page = Page(ROOT / relative)
+                nodes = page.structured_nodes()
                 profile, = [node for node in nodes if is_type(node, 'ProfilePage')]
+                self.assertEqual(profile['isPartOf']['@id'], SITE_ID)
+                sites = [node for node in nodes if is_type(node, 'WebSite')]
+                self.assertEqual([site['@id'] for site in sites], [SITE_ID] if relative == 'index.html' else [])
+                if sites:
+                    self.assertEqual(sites[0]['url'], ORIGIN + '/')
+                    self.assertEqual(sites[0]['publisher']['@id'], PERSON_ID)
+                description = profile['description']
+                self.assertNotIn(description, descriptions)
+                descriptions.add(description)
+                for attr, key in [('name', 'description'), ('property', 'og:description'),
+                                  ('name', 'twitter:description')]:
+                    tag, = page.elements('meta', **{attr: key})
+                    self.assertEqual(tag.attrs['content'], description)
+
+    def test_profiles_reuse_one_person_and_cite_the_actual_company_profile(self):
+        for relative in PROFILE_PAGES:
+            with self.subTest(page=relative):
+                page = Page(ROOT / relative)
+                profile, = [node for node in page.structured_nodes() if is_type(node, 'ProfilePage')]
                 person = profile['mainEntity']
                 self.assertEqual(person['@id'], PERSON_ID)
                 self.assertEqual(person['name'], 'Zhenfang Zhu')
                 self.assertIn('朱振方', person['alternateName'])
                 self.assertNotIn('朱志邦', person['alternateName'])
+                visible = page.elements('body')[0].text().casefold()
+                for value in [person['name'], *person['alternateName'], *person.get('knowsAbout', [])]:
+                    self.assertIn(value.casefold(), visible)
                 organization = person['affiliation']
                 self.assertEqual(organization['@id'], COMPANY_URL + '#organization')
                 self.assertEqual(organization['url'], COMPANY_URL)
@@ -35,6 +61,34 @@ class DiscoveryIdentityTests(unittest.TestCase):
                 self.assertEqual(company_profile['@id'], COMPANY_ABOUT)
                 self.assertEqual(profile['citation']['@id'], COMPANY_ABOUT)
                 self.assertIn('https://github.com/zhenfangzhu', person['sameAs'])
+
+    def test_essay_sources_and_dates_match_the_visible_article(self):
+        for directory in ('notes', 'en/notes'):
+            for path in (ROOT / directory).glob('*/index.html'):
+                with self.subTest(page=path):
+                    page = Page(path)
+                    if not page.elements('meta', property='og:type', content='article'):
+                        continue
+                    post, = [node for node in page.structured_nodes() if is_type(node, 'BlogPosting')]
+                    canonical, = page.elements('link', rel='canonical')
+                    self.assertEqual(post['url'], canonical.attrs['href'])
+                    self.assertEqual(post['author']['@id'], PERSON_ID)
+                    if 'sameAs' in post:
+                        self.assertIn(post['sameAs'], [a.attrs.get('href') for a in page.elements('a') if a.text().strip()])
+                    dates = [t.attrs.get('datetime', '')[:10] for t in page.elements('time') if t.text().strip()]
+                    for field in ('dateCreated', 'datePublished'):
+                        if field in post:
+                            self.assertIn(post[field][:10], dates)
+
+    def test_make_it_exist_breadcrumb_follows_the_localized_home_link(self):
+        for relative in ('notes/make-it-exist/index.html', 'en/notes/make-it-exist/index.html'):
+            with self.subTest(page=relative):
+                page = Page(ROOT / relative)
+                home, = [link for link in page.elements('a') if link.has_class('site-return')]
+                canonical, = page.elements('link', rel='canonical')
+                trail, = [node for node in page.structured_nodes() if is_type(node, 'BreadcrumbList')]
+                self.assertEqual([(item['position'], item['item']) for item in trail['itemListElement']],
+                                 [(1, ORIGIN + home.attrs['href']), (2, canonical.attrs['href'])])
 
     def test_about_biography_and_evidence_are_readable_without_metadata_or_javascript(self):
         page = Page(ROOT / 'about/index.html')

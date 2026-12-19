@@ -234,7 +234,7 @@ class SiteContractTests(unittest.TestCase):
             self.assertIn(f'data-title-{language}="{title}"', page)
         self.assertIn('<meta property="og:site_name" content="Zhenfang Zhu｜朱振方">', index)
         self.assertIn('"name": "Zhenfang Zhu｜朱振方"', index)
-        self.assertIn('"alternateName": ["朱振方", "zhuzhenfang", "@zhuzhenfang", "zhenfangzhu"]', index)
+        self.assertIn('"alternateName": ["朱振方", "zhenfangzhu"]', index)
         self.assertIn('"@type": "WebSite"', index)
         self.assertEqual(localized_homepages.count('<title id="title">'), 3)
         self.assertEqual(localized_homepages.count('<h1 class="site-title" id="profile-name"><span class="name-en">Zhenfang Zhu</span><span class="name-divider">｜</span><span class="name-zh">朱振方</span></h1>'), 3)
